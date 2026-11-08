@@ -3,6 +3,7 @@ package com.supermartijn642.fusion.mixin.sodium;
 import com.supermartijn642.fusion.api.texture.SpriteHelper;
 import com.supermartijn642.fusion.api.texture.custom.TextureInstance;
 import com.supermartijn642.fusion.api.texture.types.base.BaseTextureData;
+import com.supermartijn642.fusion.integration.sodium.SodiumCompat;
 import com.supermartijn642.fusion.texture.QuadTintingHelper;
 import net.caffeinemc.mods.sodium.client.render.frapi.render.ExtendedBlockModelFeatureRenderer;
 import net.caffeinemc.mods.sodium.client.render.frapi.wrapper.ExtendedMutableQuadViewImpl;
@@ -30,7 +31,7 @@ public class ExtendedBlockModelFeatureRendererMixinSodium {
     )
     private void bufferQuad(MutableQuadViewImpl quad, CallbackInfo ci){
         // In case texture has a custom tinting set, replace the original tinting
-        if(quad.getTintIndex() == 39216){
+        if(SodiumCompat.getTintIndex(quad) == 39216){
             SodiumSpriteFinder spriteFinder = quad.getQuadAtlas() == SodiumQuadAtlas.ITEM ?
                 SpriteFinderCache.forItemAtlas() : SpriteFinderCache.forBlockAtlas();
             TextureAtlasSprite sprite = quad.sprite(spriteFinder);
@@ -39,7 +40,7 @@ public class ExtendedBlockModelFeatureRendererMixinSodium {
                 BaseTextureData.QuadTinting tinting = data.getTinting();
                 if(tinting != null){
                     int tint = QuadTintingHelper.getDefaultColor(tinting, Blocks.AIR.defaultBlockState());
-                    ((ExtendedMutableQuadViewImpl)quad).getWrapper().multiplyColor(tint);
+                    SodiumCompat.getWrapper((ExtendedMutableQuadViewImpl)quad).multiplyColor(tint);
                 }
             }
         }

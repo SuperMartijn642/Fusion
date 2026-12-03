@@ -64,7 +64,7 @@ public class FusionAccessTransformer extends AccessTransformer {
     }
 
     public FusionAccessTransformer() throws IOException{
-        super("META-INF/fusion-accesstransformer.cfg");
+        super("META-INF/accesstransformer.cfg");
 
         // Make the access transformer work in dev environment
         if(FMLLaunchHandler.isDeobfuscatedEnvironment())

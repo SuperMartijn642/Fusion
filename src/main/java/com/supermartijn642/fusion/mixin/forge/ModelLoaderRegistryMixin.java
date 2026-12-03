@@ -32,7 +32,8 @@ public class ModelLoaderRegistryMixin {
             ordinal = 4,
             remap = false
         ),
-        remap = false
+        remap = false,
+        require = 0
     )
     private static ModelLoaderRegistry.LoaderException rethrowFusionErrors(String message, Throwable e, ResourceLocation location) throws UserErrorException{
         // Report Fusion model user errors in a more readable way

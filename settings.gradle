@@ -1,13 +1,17 @@
 pluginManagement {
+    // To work on the plugins, point 'mod_dev_plugins' in ~/.gradle/gradle.properties at a local checkout of them
+    def localPlugins = providers.gradleProperty("mod_dev_plugins").orNull
+    if (localPlugins != null)
+        includeBuild(localPlugins)
     repositories {
-        mavenLocal()
+        maven { url = "https://maven.supermartijn642.com" }
         gradlePluginPortal()
-        maven {
-            url = 'https://maven.neoforged.net/releases'
-        }
+        maven { url = "https://maven.neoforged.net/releases" }
     }
 }
 
 plugins {
-    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+    id "org.gradle.toolchains.foojay-resolver-convention" version "1.0.0"
 }
+
+rootProject.name = "Fusion"

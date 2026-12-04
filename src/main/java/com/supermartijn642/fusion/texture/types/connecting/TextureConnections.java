@@ -9,6 +9,30 @@ import java.util.Iterator;
  */
 public final class TextureConnections {
 
+    private static final TextureConnections[] VALUES = new TextureConnections[256];
+
+    static{
+        for(int i = 0; i < 256; i++){
+            VALUES[i] = new TextureConnections(
+                (i & 1) != 0,
+                ((i >> 1) & 1) != 0,
+                ((i >> 2) & 1) != 0,
+                ((i >> 3) & 1) != 0,
+                ((i >> 4) & 1) != 0,
+                ((i >> 5) & 1) != 0,
+                ((i >> 6) & 1) != 0,
+                ((i >> 7) & 1) != 0
+            );
+        }
+    }
+
+    public static TextureConnections of(boolean top, boolean topRight, boolean right, boolean bottomRight,
+                                        boolean bottom, boolean bottomLeft, boolean left, boolean topLeft){
+        int index = (top ? 1 : 0) | (topRight ? 2 : 0) | (right ? 4 : 0) | (bottomRight ? 8 : 0)
+            | (bottom ? 16 : 0) | (bottomLeft ? 32 : 0) | (left ? 64 : 0) | (topLeft ? 128 : 0);
+        return VALUES[index];
+    }
+
     public static Iterable<TextureConnections> iterateAll(){
         return new Iterable<>() {
             @NotNull
@@ -24,18 +48,7 @@ public final class TextureConnections {
 
                     @Override
                     public TextureConnections next(){
-                        TextureConnections connections = new TextureConnections(
-                            (this.index & 1) != 0,
-                            ((this.index >> 1) & 1) != 0,
-                            ((this.index >> 2) & 1) != 0,
-                            ((this.index >> 3) & 1) != 0,
-                            ((this.index >> 4) & 1) != 0,
-                            ((this.index >> 5) & 1) != 0,
-                            ((this.index >> 6) & 1) != 0,
-                            ((this.index >> 7) & 1) != 0
-                        );
-                        this.index++;
-                        return connections;
+                        return VALUES[this.index++];
                     }
                 };
             }

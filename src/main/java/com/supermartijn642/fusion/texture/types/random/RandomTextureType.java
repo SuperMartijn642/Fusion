@@ -245,18 +245,21 @@ public class RandomTextureType implements TextureType<RandomTextureData,Stitched
         // Adjust the quad's uv
         SpriteInstance defaultSprite = subTexture.getDefaultSprite();
         for(int j = 0; j < 4; j++){
-            quad.uv(
+            subQuad.uv(
                 j,
                 defaultSprite.getU0() + (quad.u(j) - sprite.getU0()) / (sprite.getU1() - sprite.getSprite().getU0()) * (defaultSprite.getU1() - defaultSprite.getU0()),
                 defaultSprite.getV0() + (quad.v(j) - sprite.getV0()) / (sprite.getV1() - sprite.getSprite().getV0()) * (defaultSprite.getV1() - defaultSprite.getV0())
             );
         }
+        subQuad.sprite(defaultSprite.getSprite());
         // Initialize sub quad
         //noinspection unchecked
         ItemQuadProcessor<Object> subProcessor = (ItemQuadProcessor<Object>)subTexture.initializeItemModelQuad(subQuad, defaultSprite, properties);
-        if(subProcessor == null)
+        if(subProcessor == null){
+            quad.copyFrom(subQuad);
             return null;
-        SpriteInstance newSprite = SpriteHelper.getSpriteInstance(quad.sprite());
+        }
+        SpriteInstance newSprite = SpriteHelper.getSpriteInstance(subQuad.sprite());
         SpriteInstance subSprite = newSprite == null ? defaultSprite : newSprite;
         return new ItemQuadProcessor<>() {
             @Override

@@ -46,7 +46,7 @@ public class BaseBlockStateModel implements BlockStateModel {
             for(BaseBlockStateModel.Quad quad : quads.get(cullDirection)){
                 if(quad.quad().chunkLayer().translucent())
                     materialFlags |= 1;
-                else if(quad.quad().sprite().contents().isAnimated())
+                if(quad.quad().sprite().contents().isAnimated())
                     materialFlags |= 2;
             }
         }

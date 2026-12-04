@@ -278,6 +278,7 @@ public abstract class BaseModelType<T extends BaseModelData, BUILDER extends Bas
                 JsonObject material = new JsonObject();
                 material.addProperty("sprite", entry.getValue().right().texture().toString());
                 material.addProperty("force_translucent", entry.getValue().right().forceTranslucent());
+                materialsJson.add(entry.getKey(), material);
             }
         }
         return materialsJson;
@@ -532,6 +533,7 @@ public abstract class BaseModelType<T extends BaseModelData, BUILDER extends Bas
             uvJson.add(uv.minV());
             uvJson.add(uv.maxU());
             uvJson.add(uv.maxV());
+            faceJson.add("uv", uvJson);
         }
         if(face.rotation() != null)
             faceJson.addProperty("rotation", face.rotation().shift * 90);

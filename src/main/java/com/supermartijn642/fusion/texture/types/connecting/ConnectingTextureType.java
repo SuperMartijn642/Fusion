@@ -183,6 +183,10 @@ public class ConnectingTextureType implements TextureType<ConnectingTextureData,
             predicate
         );
 
+        // Get layout handler
+        ConnectingTextureLayoutHandler layoutHandler = ConnectingTextureLayoutHandler.get(data.getLayout());
+        boolean pieced = data.getLayout() == ConnectingTextureData.Layout.PIECED;
+
         // Find tiles that can be ignored
         List<TextureInstance<?>> tiles = data.getTiles();
         BitSet usedTiles = new BitSet();
@@ -192,7 +196,6 @@ public class ConnectingTextureType implements TextureType<ConnectingTextureData,
             EmittableQuad dummyEmitter = EmittableQuad.create(q -> {});
             dummyEmitter.copyFrom(quad);
             orientation.applyVertexPermutation(dummyEmitter);
-            ConnectingTextureLayoutHandler layoutHandler = ConnectingTextureLayoutHandler.get(data.getLayout());
             layoutHandler.processQuad(
                 dummyEmitter,
                 (tile, emitter) -> usedTiles.set(tile),
@@ -279,6 +282,17 @@ public class ConnectingTextureType implements TextureType<ConnectingTextureData,
         // Make sure default quad has default orientation
         orientation.applyVertexPermutation(quad);
 
+        // Tile emitter for non-pieced layouts without tile processors
+        ConnectingTextureLayoutHandler.TileEmitter directTileEmitter = (tile, emitter) -> {
+            if(!usedTiles.get(tile))
+                return;
+            TileQuad tileQuad = subQuads.get(tileToStorageIndex[tile]);
+            if(tileQuad == null)
+                tileQuad = lazyQuadInitializer.apply(tile);
+            emitter.copyFrom(tileQuad.quad());
+            emitter.emit();
+        };
+
         // Create processor
         return new BlockStateQuadProcessor<Pair<TextureConnections,Object[]>>() {
             @Override
@@ -328,8 +342,33 @@ public class ConnectingTextureType implements TextureType<ConnectingTextureData,
 
             @Override
             public void processQuad(EmittableQuad quad, SpriteInstance sprite, Pair<TextureConnections,Object[]> state, PropertyStore properties){
-                // Create access for tiles
                 Object[] tileStates = state.right();
+
+                // Emit tiles directly for non-pieced layouts
+                if(!pieced){
+                    if(finalProcessorCount == 0){
+                        layoutHandler.processQuad(quad, directTileEmitter, state.left());
+                        return;
+                    }
+                    ConnectingTextureLayoutHandler.TileEmitter tileEmitter = (tile, emitter) -> {
+                        if(!usedTiles.get(tile))
+                            return;
+                        byte storageIndex = tileToStorageIndex[tile];
+                        TileQuad tileQuad = subQuads.get(storageIndex);
+                        if(tileQuad == null)
+                            tileQuad = lazyQuadInitializer.apply(tile);
+                        emitter.copyFrom(tileQuad.quad());
+                        BlockStateQuadProcessor<Object> tileProcessor = subProcessors[storageIndex];
+                        if(tileProcessor == null)
+                            emitter.emit();
+                        else
+                            tileProcessor.processQuad(emitter, tileQuad.sprite(), tileStates[storageIndex], properties);
+                    };
+                    layoutHandler.processQuad(quad, tileEmitter, state.left());
+                    return;
+                }
+
+                // Create access for tiles
                 ConnectingTextureLayoutHandler.TileEmitter tileEmitter = (tile, emitter) -> {
                     if(!usedTiles.get(tile))
                         return;
@@ -354,7 +393,6 @@ public class ConnectingTextureType implements TextureType<ConnectingTextureData,
                 };
 
                 // Process quad
-                ConnectingTextureLayoutHandler layoutHandler = ConnectingTextureLayoutHandler.get(data.getLayout());
                 try(EmittableQuad.Popper _ = quad.pushTransform(orientation.reverseTransform)){
                     layoutHandler.processQuad(quad, tileEmitter, state.left());
                 }
@@ -408,6 +446,7 @@ public class ConnectingTextureType implements TextureType<ConnectingTextureData,
 
         // Get layout handler
         ConnectingTextureLayoutHandler layoutHandler = ConnectingTextureLayoutHandler.get(data.getLayout());
+        boolean pieced = data.getLayout() == ConnectingTextureData.Layout.PIECED;
 
         // Find which tiles get used
         BitSet usedTiles = new BitSet();
@@ -461,27 +500,43 @@ public class ConnectingTextureType implements TextureType<ConnectingTextureData,
 
         // If no tiles need processing, pre-compute the quads
         if(finalProcessorCount == 0){
-            ConnectingTextureLayoutHandler.TileEmitter tileEmitter = (tile, emitter) -> {
-                if(!usedTiles.get(tile))
-                    throw new AssertionError();
-                QuadAccess tileQuad = subQuads[tile];
-                if(tileQuad == null)
-                    return;
-                try(EmittableQuad.Popper _ = emitter.pushTransform(orientation.transform)){
-                    try(EmittableQuad.Popper _ = emitter.pushTransform(q -> {
-                        q.copyFrom(tileQuad);
-                        q.emit();
-                    })){
-                        emitter.emit();
+            ConnectingTextureLayoutHandler.TileEmitter tileEmitter;
+            if(pieced){
+                tileEmitter = (tile, emitter) -> {
+                    if(!usedTiles.get(tile))
+                        throw new AssertionError();
+                    QuadAccess tileQuad = subQuads[tile];
+                    if(tileQuad == null)
+                        return;
+                    try(EmittableQuad.Popper _ = emitter.pushTransform(orientation.transform)){
+                        try(EmittableQuad.Popper _ = emitter.pushTransform(q -> {
+                            q.copyFrom(tileQuad);
+                            q.emit();
+                        })){
+                            emitter.emit();
+                        }
                     }
-                }
-            };
+                };
+            }else{
+                tileEmitter = (tile, emitter) -> {
+                    if(!usedTiles.get(tile))
+                        throw new AssertionError();
+                    QuadAccess tileQuad = subQuads[tile];
+                    if(tileQuad == null)
+                        return;
+                    emitter.copyFrom(tileQuad);
+                    emitter.emit();
+                };
+            }
             List<QuadAccess> preprocessedQuads = new ArrayList<>();
             EmittableQuad emitter = EmittableQuad.create(q -> preprocessedQuads.add(q.createCopy()));
             emitter.copyFrom(quad);
-            try(EmittableQuad.Popper _ = emitter.pushTransform(orientation.reverseTransform)){
+            if(pieced){
+                try(EmittableQuad.Popper _ = emitter.pushTransform(orientation.reverseTransform)){
+                    layoutHandler.processQuad(emitter, tileEmitter, connections);
+                }
+            }else
                 layoutHandler.processQuad(emitter, tileEmitter, connections);
-            }
             if(preprocessedQuads.size() == 1){
                 quad.copyFrom(preprocessedQuads.get(0));
                 return null;
@@ -539,6 +594,25 @@ public class ConnectingTextureType implements TextureType<ConnectingTextureData,
 
             @Override
             public void processQuad(EmittableQuad quad, SpriteInstance sprite, Object[] tileStates, PropertyStore properties){
+                // Emit tiles directly for non-pieced layouts
+                if(!pieced){
+                    ConnectingTextureLayoutHandler.TileEmitter tileEmitter = (tile, emitter) -> {
+                        if(!usedTiles.get(tile))
+                            throw new AssertionError();
+                        QuadAccess tileQuad = subQuads[tile];
+                        if(tileQuad == null)
+                            return;
+                        emitter.copyFrom(tileQuad);
+                        ItemQuadProcessor<Object> tileProcessor = subProcessors[tile];
+                        if(tileProcessor == null)
+                            emitter.emit();
+                        else
+                            tileProcessor.processQuad(emitter, subSprites[tile], tileStates[tile], properties);
+                    };
+                    layoutHandler.processQuad(quad, tileEmitter, connections);
+                    return;
+                }
+
                 // Create access for tiles
                 ConnectingTextureLayoutHandler.TileEmitter tileEmitter = (tile, emitter) -> {
                     if(!usedTiles.get(tile))
@@ -562,7 +636,6 @@ public class ConnectingTextureType implements TextureType<ConnectingTextureData,
                 };
 
                 // Process quad
-                ConnectingTextureLayoutHandler layoutHandler = ConnectingTextureLayoutHandler.get(data.getLayout());
                 try(EmittableQuad.Popper _ = quad.pushTransform(orientation.reverseTransform)){
                     layoutHandler.processQuad(quad, tileEmitter, connections);
                 }

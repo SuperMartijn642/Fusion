@@ -32,12 +32,13 @@ public class FusionPackMetadataSection {
 
         // Minimum version
         String minimumVersion = "1.0.0";
-        if(json.has("minimum_version")){
-            if(!json.get("minimum_version").isJsonPrimitive() || !json.getAsJsonPrimitive("minimum_version").isString())
-                throw new JsonParseException("Property 'minimum_version' must be a string!");
-            minimumVersion = json.get("minimum_version").getAsString();
+        String minimumVersionKey = json.has("minimum_version") ? "minimum_version" : json.has("min_version") ? "min_version" : null;
+        if(minimumVersionKey != null){
+            if(!json.get(minimumVersionKey).isJsonPrimitive() || !json.getAsJsonPrimitive(minimumVersionKey).isString())
+                throw new JsonParseException("Property '" + minimumVersionKey + "' must be a string!");
+            minimumVersion = json.get(minimumVersionKey).getAsString();
             if(!minimumVersion.matches("\\d+\\.\\d+\\.\\d+([a-z].*|[+-].+)?"))
-                throw new JsonParseException("Property 'minimum_version' must be a valid Fusion version, not '" + minimumVersion + "'!");
+                throw new JsonParseException("Property '" + minimumVersionKey + "' must be a valid Fusion version, not '" + minimumVersion + "'!");
         }
 
         // Overrides folder

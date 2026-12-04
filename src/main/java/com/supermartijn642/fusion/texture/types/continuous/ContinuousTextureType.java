@@ -120,7 +120,11 @@ public class ContinuousTextureType implements TextureType<ContinuousTextureData,
         return new BlockStateQuadProcessor<BlockPos>() {
             @Override
             public BlockPos extractState(@Nullable BlockAndTintGetter level, @Nullable BlockPos pos, @Nullable BlockState state, Supplier<RandomSource> randomSupplier, PropertyStore properties){
-                return pos == null ? BlockPos.ZERO : pos;
+                if(pos == null)
+                    return BlockPos.ZERO;
+                // Reduce the position to a single period of the texture
+                int columns = data.getColumns(), rows = data.getRows();
+                return new BlockPos(Math.floorMod(pos.getX(), columns), Math.floorMod(pos.getY(), rows), Math.floorMod(pos.getZ(), columns * rows));
             }
 
             @Override

@@ -41,9 +41,10 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
+import java.util.concurrent.atomic.AtomicReferenceArray;
 import java.util.function.Consumer;
 import java.util.function.Function;
-import java.util.function.IntConsumer;
+import java.util.function.IntFunction;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
@@ -224,8 +225,7 @@ public class ConnectingTextureType implements TextureType<ConnectingTextureData,
         }
 
         // Initialize all non-vanilla tiles
-        QuadAccess[] subQuads = new QuadAccess[usedTileCount];
-        SpriteInstance[] subSprites = new SpriteInstance[usedTileCount];
+        AtomicReferenceArray<TileQuad> subQuads = new AtomicReferenceArray<>(usedTileCount);
         //noinspection unchecked
         QuadProcessor<Object>[] subProcessors = new QuadProcessor[usedTileCount];
         int processorCount = 0;
@@ -248,8 +248,7 @@ public class ConnectingTextureType implements TextureType<ConnectingTextureData,
             QuadProcessor<?> subProcessor = tile.initializeModelQuad(subQuad, defaultSprite, properties);
             int storageIndex = tileToStorageIndex[i];
             SpriteInstance newSprite = SpriteHelper.getSpriteInstance(subQuad.sprite());
-            subSprites[storageIndex] = newSprite == null ? defaultSprite : newSprite;
-            subQuads[storageIndex] = subQuad;
+            subQuads.set(storageIndex, new TileQuad(subQuad, newSprite == null ? defaultSprite : newSprite));
             if(subProcessor != null){
                 //noinspection unchecked
                 subProcessors[storageIndex] = (QuadProcessor<Object>)subProcessor;
@@ -260,31 +259,28 @@ public class ConnectingTextureType implements TextureType<ConnectingTextureData,
 
         // Initialize vanilla tiles lazily as they don't need the property store
         QuadAccess quadCopy = quad.createCopy();
-        IntConsumer lazyQuadInitializer = tileIndex -> {
+        IntFunction<TileQuad> lazyQuadInitializer = tileIndex -> {
             TextureInstance<?> tile = tiles.get(tileIndex);
             int storageIndex = tileToStorageIndex[tileIndex];
-            synchronized(tile){
-                if(subQuads[storageIndex] != null)
-                    return;
-                MutableQuad subQuad = MutableQuad.create().copyFrom(quadCopy);
-                // Adjust the quad's uv
-                SpriteInstance defaultSprite = tile.getDefaultSprite();
-                for(int j = 0; j < 4; j++){
-                    subQuad.uv(
-                        j,
-                        defaultSprite.getU0() + (quadCopy.u(j) - sprite.getU0()) / (sprite.getU1() - sprite.getSprite().getU0()) * (defaultSprite.getU1() - defaultSprite.getU0()),
-                        defaultSprite.getV0() + (quadCopy.v(j) - sprite.getV0()) / (sprite.getV1() - sprite.getSprite().getV0()) * (defaultSprite.getV1() - defaultSprite.getV0())
-                    );
-                }
-                subQuad.sprite(defaultSprite.getSprite());
-                // Initialize sub quad
-                QuadProcessor<?> subProcessor = tile.initializeModelQuad(subQuad, defaultSprite, PropertyStore.empty());
-                if(subProcessor != null)
-                    throw new AssertionError();
-                SpriteInstance newSprite = SpriteHelper.getSpriteInstance(subQuad.sprite());
-                subSprites[storageIndex] = newSprite == null ? defaultSprite : newSprite;
-                subQuads[storageIndex] = subQuad;
+            MutableQuad subQuad = MutableQuad.create().copyFrom(quadCopy);
+            // Adjust the quad's uv
+            SpriteInstance defaultSprite = tile.getDefaultSprite();
+            for(int j = 0; j < 4; j++){
+                subQuad.uv(
+                    j,
+                    defaultSprite.getU0() + (quadCopy.u(j) - sprite.getU0()) / (sprite.getU1() - sprite.getSprite().getU0()) * (defaultSprite.getU1() - defaultSprite.getU0()),
+                    defaultSprite.getV0() + (quadCopy.v(j) - sprite.getV0()) / (sprite.getV1() - sprite.getSprite().getV0()) * (defaultSprite.getV1() - defaultSprite.getV0())
+                );
             }
+            subQuad.sprite(defaultSprite.getSprite());
+            // Initialize sub quad
+            QuadProcessor<?> subProcessor = tile.initializeModelQuad(subQuad, defaultSprite, PropertyStore.empty());
+            if(subProcessor != null)
+                throw new AssertionError();
+            SpriteInstance newSprite = SpriteHelper.getSpriteInstance(subQuad.sprite());
+            TileQuad tileQuad = new TileQuad(subQuad, newSprite == null ? defaultSprite : newSprite);
+            // Use the existing quad if another thread was first
+            return subQuads.compareAndSet(storageIndex, null, tileQuad) ? tileQuad : subQuads.get(storageIndex);
         };
 
         // Evaluate predicate for 'empty' world
@@ -416,18 +412,19 @@ public class ConnectingTextureType implements TextureType<ConnectingTextureData,
                     if(!usedTiles.get(tile))
                         return;
                     byte storageIndex = tileToStorageIndex[tile];
-                    if(subQuads[storageIndex] == null)
-                        lazyQuadInitializer.accept(tile);
-                    QuadAccess tileQuad = subQuads[storageIndex];
+                    TileQuad tileQuad = subQuads.get(storageIndex);
+                    if(tileQuad == null)
+                        tileQuad = lazyQuadInitializer.apply(tile);
+                    TileQuad finalTileQuad = tileQuad;
                     try(EmittableQuad.Popper p = emitter.pushTransform(orientation.transform)){
                         try(EmittableQuad.Popper p2 = emitter.pushTransform(q -> {
-                            q.copyFrom(tileQuad);
+                            q.copyFrom(finalTileQuad.quad());
                             QuadProcessor<Object> tileProcessor = subProcessors[storageIndex];
                             if(tileProcessor == null){
                                 q.emit();
                                 return;
                             }
-                            tileProcessor.processQuad(q, subSprites[storageIndex], tileStates[storageIndex], properties);
+                            tileProcessor.processQuad(q, finalTileQuad.sprite(), tileStates[storageIndex], properties);
                         })){
                             emitter.emit();
                         }
@@ -580,5 +577,8 @@ public class ConnectingTextureType implements TextureType<ConnectingTextureData,
     }
 
     record QuadPredicatesKey(Direction side, TextureOrientation orientation, ConnectionPredicate predicate) {
+    }
+
+    private record TileQuad(QuadAccess quad, SpriteInstance sprite) {
     }
 }

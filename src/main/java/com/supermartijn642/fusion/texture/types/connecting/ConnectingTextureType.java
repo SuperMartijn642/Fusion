@@ -579,7 +579,33 @@ public class ConnectingTextureType implements TextureType<ConnectingTextureData,
         return json.isEmpty() ? null : json;
     }
 
-    record QuadPredicatesKey(Direction side, TextureOrientation orientation, ConnectionPredicate predicate) {
+    private static final class QuadPredicatesKey {
+        private final Direction side;
+        private final TextureOrientation orientation;
+        private final ConnectionPredicate predicate;
+        private final int hash;
+
+        private QuadPredicatesKey(Direction side, TextureOrientation orientation, ConnectionPredicate predicate){
+            this.side = side;
+            this.orientation = orientation;
+            this.predicate = predicate;
+            this.hash = Objects.hash(side, orientation, predicate);
+        }
+
+        @Override
+        public boolean equals(Object o){
+            if(this == o)
+                return true;
+            if(!(o instanceof QuadPredicatesKey))
+                return false;
+            QuadPredicatesKey that = (QuadPredicatesKey)o;
+            return this.hash == that.hash && this.side == that.side && this.orientation == that.orientation && Objects.equals(this.predicate, that.predicate);
+        }
+
+        @Override
+        public int hashCode(){
+            return this.hash;
+        }
     }
 
     private record TileQuad(QuadAccess quad, SpriteInstance sprite) {

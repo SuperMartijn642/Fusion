@@ -91,7 +91,7 @@ public interface ScrollingTextureData extends BaseTextureData {
         Builder frameSize(int width, int height);
 
         /**
-         * Sets the way the scrolling loops when the end position is reached. By default, this will be set to {@link LoopType#RESET}.
+         * Sets the way the scrolling loops when the end position is reached. By default, this will be set to {@link LoopType#WRAP}.
          * @see LoopType
          */
         Builder loopType(LoopType type);

@@ -88,7 +88,7 @@ public class PropertyStoreImpl implements PropertyStore {
         private Object getValue(Object key){
             if(key == null)
                 return this.defaultValue;
-            return this.mappedValues.get(key);
+            return this.mappedValues == null ? null : this.mappedValues.get(key);
         }
     }
 }

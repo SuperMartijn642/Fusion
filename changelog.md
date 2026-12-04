@@ -1,3 +1,17 @@
+### Fusion 1.3.17
+- Fixed face `uv` and `force_translucent` textures not being written by model data providers
+- Added `min_version` as an alias for `minimum_version` in the `fusion` pack metadata
+- Fixed `light_emission` not applying to model elements and faces
+- Fixed scrolling textures with loop type `reverse` showing the wrong frames when scrolling back
+- Fixed quads converted to Fabric Rendering API only getting a normal for their first vertex
+- Fixed `PropertyStore#getProperty` crashing when a property was only set without a context
+- Fixed `scrolling` texture type ignoring `emissive`, `render_type` and `tinting`
+- Fixed `potion` item predicate error message asking for property `enchantment`
+- Fixed connecting textures sometimes showing wrong tiles when chunks are built on multiple threads
+- Fixed invalid `type` or `origin` in composite model transforms not giving a proper error
+- Improved performance of connecting textures
+- Improved performance of connecting texture predicates (thanks to BonsUnleashed!)
+
 ### Fusion 1.3.16
 - Fixed calculation for rounding up size of continuous textures to power of 2 being off by 1 for items
 

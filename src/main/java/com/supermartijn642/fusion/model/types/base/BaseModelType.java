@@ -305,8 +305,8 @@ public abstract class BaseModelType<T extends BaseModelData, BUILDER extends Bas
             builder.face(side, this.deserializeFace(facesJson.getAsJsonObject(key)).build());
         }
         if(json.has("shade_direction_override")){
-            if(!json.get("shade_direction_override").isJsonPrimitive() || !json.getAsJsonPrimitive("shade_direction_override").isBoolean())
-                throw new JsonParseException("Element property 'shade_direction_override' must be a boolean!");
+            if(!json.get("shade_direction_override").isJsonPrimitive() || !json.getAsJsonPrimitive("shade_direction_override").isString())
+                throw new JsonParseException("Element property 'shade_direction_override' must be a string!");
             Direction shadeDirectionOverride = Direction.byName(json.get("shade_direction_override").getAsString().toLowerCase(Locale.ROOT));
             if(shadeDirectionOverride == null){
                 String allowedValues = Arrays.stream(Direction.values()).map(o -> "'" + o.getSerializedName() + "'").collect(Collectors.joining(","));
@@ -479,8 +479,8 @@ public abstract class BaseModelType<T extends BaseModelData, BUILDER extends Bas
         }
         // Fusion properties
         if(json.has("shade_direction_override")){
-            if(!json.get("shade_direction_override").isJsonPrimitive() || !json.getAsJsonPrimitive("shade_direction_override").isBoolean())
-                throw new JsonParseException("Element face property 'shade_direction_override' must be a boolean!");
+            if(!json.get("shade_direction_override").isJsonPrimitive() || !json.getAsJsonPrimitive("shade_direction_override").isString())
+                throw new JsonParseException("Element face property 'shade_direction_override' must be a string!");
             Direction shadeDirectionOverride = Direction.byName(json.get("shade_direction_override").getAsString().toLowerCase(Locale.ROOT));
             if(shadeDirectionOverride == null){
                 String allowedValues = Arrays.stream(Direction.values()).map(o -> "'" + o.getSerializedName() + "'").collect(Collectors.joining(","));

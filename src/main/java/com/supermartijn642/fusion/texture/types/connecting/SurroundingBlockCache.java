@@ -15,6 +15,7 @@ public class SurroundingBlockCache {
     private final BlockAndTintGetter level;
     private final BlockPos pos;
     private final BlockState[] states = new BlockState[27];
+    private final BlockPos.MutableBlockPos lookupPos = new BlockPos.MutableBlockPos();
 
     public SurroundingBlockCache(BlockAndTintGetter level, BlockPos pos, BlockState self){
         this.level = level;
@@ -38,7 +39,7 @@ public class SurroundingBlockCache {
         int index = (x + 1) + (y + 1) * 3 + (z + 1) * 9;
         BlockState state = this.states[index];
         if(state == null)
-            state = this.states[index] = this.level.getBlockState(this.pos.offset(x, y, z));
+            state = this.states[index] = this.level.getBlockState(this.lookupPos.setWithOffset(this.pos, x, y, z));
         return state;
     }
 }

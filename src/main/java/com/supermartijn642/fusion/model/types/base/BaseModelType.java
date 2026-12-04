@@ -244,7 +244,22 @@ public abstract class BaseModelType<T extends BaseModelData, BUILDER extends Bas
                     materials.put(key, Either.right(ModelMaterial.of(Identifier.parse(value), false)));
                 else
                     throw new JsonParseException("Invalid identifier for texture key '" + key + "': '" + value + "'!");
-            }
+            }else if(json.get(key).isJsonObject()){
+                JsonObject material = json.getAsJsonObject(key);
+                if(!material.has("sprite") || !material.get("sprite").isJsonPrimitive() || !material.getAsJsonPrimitive("sprite").isString())
+                    throw new JsonParseException("Texture key '" + key + "' must have a string property 'sprite'!");
+                String sprite = material.get("sprite").getAsString();
+                if(!IdentifierUtil.isValidIdentifier(sprite))
+                    throw new JsonParseException("Invalid identifier for texture key '" + key + "': '" + sprite + "'!");
+                boolean forceTranslucent = false;
+                if(material.has("force_translucent")){
+                    if(!material.get("force_translucent").isJsonPrimitive() || !material.getAsJsonPrimitive("force_translucent").isBoolean())
+                        throw new JsonParseException("Property 'force_translucent' for texture key '" + key + "' must be a boolean!");
+                    forceTranslucent = material.get("force_translucent").getAsBoolean();
+                }
+                materials.put(key, Either.right(ModelMaterial.of(Identifier.parse(sprite), forceTranslucent)));
+            }else
+                throw new JsonParseException("Texture key '" + key + "' must be a string or an object!");
         }
         return materials;
     }

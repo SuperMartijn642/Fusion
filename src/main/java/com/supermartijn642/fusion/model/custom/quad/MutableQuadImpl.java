@@ -293,7 +293,7 @@ public class MutableQuadImpl implements MutableQuad {
     @Override
     public MutableQuad lightEmission(int lightEmission){
         lightEmission = Math.clamp(lightEmission, 0, 15);
-        this.flags &= ~(15 << LIGHT_EMISSION) | (lightEmission << LIGHT_EMISSION);
+        this.flags = (this.flags & ~(15 << LIGHT_EMISSION)) | (lightEmission << LIGHT_EMISSION);
         this.invalidateBakedQuadCache();
         return this;
     }

@@ -15,6 +15,7 @@ public class SurroundingBlockCache {
     private final IBlockAccess level;
     private final BlockPos pos;
     private final IBlockState[] states = new IBlockState[27];
+    private final BlockPos.MutableBlockPos lookupPos = new BlockPos.MutableBlockPos();
 
     public SurroundingBlockCache(IBlockAccess level, BlockPos pos, IBlockState self){
         this.level = level;
@@ -38,8 +39,8 @@ public class SurroundingBlockCache {
         int index = (x + 1) + (y + 1) * 3 + (z + 1) * 9;
         IBlockState state = this.states[index];
         if(state == null){
-            BlockPos pos = this.pos.add(x, y, z);
-            state = this.states[index] = this.level.getBlockState(pos).getActualState(this.level, pos);
+            this.lookupPos.setPos(this.pos.getX() + x, this.pos.getY() + y, this.pos.getZ() + z);
+            state = this.states[index] = this.level.getBlockState(this.lookupPos).getActualState(this.level, this.lookupPos);
         }
         return state;
     }

@@ -54,6 +54,7 @@ import java.util.stream.Collectors;
 public class ConnectingTextureType implements TextureType<ConnectingTextureData,StitchedConnectingTextureData> {
 
     private static final ConnectionPredicate FALLBACK_PREDICATE = DefaultConnectionPredicates.isSameState();
+    private static final Object[] EMPTY_TILE_STATES = new Object[0];
 
     private static final Property<SurroundingBlockCache,Void> SURROUNDING_BLOCKS = Property.create();
     private static final Property<TextureConnections,QuadPredicatesKey> PREDICATES_CACHE = Property.create(QuadPredicatesKey.class);
@@ -192,7 +193,7 @@ public class ConnectingTextureType implements TextureType<ConnectingTextureData,
         BitSet usedTiles = new BitSet();
         if(predicate.alwaysFalse() || predicate.alwaysTrue()){
             boolean value = predicate.alwaysTrue();
-            TextureConnections connections = new TextureConnections(value, value, value, value, value, value, value, value);
+            TextureConnections connections = TextureConnections.of(value, value, value, value, value, value, value, value);
             EmittableQuad dummyEmitter = EmittableQuad.create(q -> {});
             dummyEmitter.copyFrom(quad);
             orientation.applyVertexPermutation(dummyEmitter);
@@ -312,7 +313,7 @@ public class ConnectingTextureType implements TextureType<ConnectingTextureData,
             @Override
             public Pair<TextureConnections,Object[]> extractState(Supplier<Random> randomSupplier, PropertyStore properties){
                 // Extract tile states
-                Object[] tileStates = new Object[usedTileCount];
+                Object[] tileStates = finalProcessorCount == 0 ? EMPTY_TILE_STATES : new Object[usedTileCount];
                 int i = -1;
                 while((i = contextlessTiles.nextSetBit(i + 1)) != -1){
                     byte storageIndex = tileToStorageIndex[i];
@@ -327,7 +328,7 @@ public class ConnectingTextureType implements TextureType<ConnectingTextureData,
             @Override
             public Pair<TextureConnections,Object[]> extractState(@Nullable IBlockAccess level, @Nullable BlockPos pos, @Nullable IBlockState state, Supplier<Random> randomSupplier, PropertyStore properties){
                 // Extract all tile data
-                Object[] tileStates = new Object[usedTileCount];
+                Object[] tileStates = finalProcessorCount == 0 ? EMPTY_TILE_STATES : new Object[usedTileCount];
                 for(int i = 0; i < usedTileCount; i++){
                     QuadProcessor<Object> tileProcessor = subProcessors[i];
                     if(tileProcessor == null)
@@ -356,7 +357,7 @@ public class ConnectingTextureType implements TextureType<ConnectingTextureData,
             @Override
             public Pair<TextureConnections,Object[]> extractState(ItemStack stack, Supplier<Random> randomSupplier, PropertyStore properties){
                 // Extract tile states
-                Object[] tileStates = new Object[usedTileCount];
+                Object[] tileStates = finalProcessorCount == 0 ? EMPTY_TILE_STATES : new Object[usedTileCount];
                 int i = -1;
                 while((i = contextlessTiles.nextSetBit(i + 1)) != -1){
                     byte storageIndex = tileToStorageIndex[i];
@@ -454,7 +455,7 @@ public class ConnectingTextureType implements TextureType<ConnectingTextureData,
         boolean connectBottomLeft = shouldConnect(predicate, blocks, face, orientation.worldToTexture[5], -up[0] - right[0], -up[1] - right[1], -up[2] - right[2], mutablePos);
         boolean connectLeft = shouldConnect(predicate, blocks, face, orientation.worldToTexture[6], -right[0], -right[1], -right[2], mutablePos);
         boolean connectTopLeft = shouldConnect(predicate, blocks, face, orientation.worldToTexture[7], up[0] - right[0], up[1] - right[1], up[2] - right[2], mutablePos);
-        return new TextureConnections(connectTop, connectTopRight, connectRight, connectBottomRight, connectBottom, connectBottomLeft, connectLeft, connectTopLeft);
+        return TextureConnections.of(connectTop, connectTopRight, connectRight, connectBottomRight, connectBottom, connectBottomLeft, connectLeft, connectTopLeft);
     }
 
     private static boolean shouldConnect(ConnectionPredicate predicate, SurroundingBlockCache blocks, EnumFacing face, ConnectionDirection direction, int neighborX, int neighborY, int neighborZ, BlockPos.MutableBlockPos mutablePos){

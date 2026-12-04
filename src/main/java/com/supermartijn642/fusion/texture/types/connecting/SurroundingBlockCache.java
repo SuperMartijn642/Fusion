@@ -15,6 +15,7 @@ public class SurroundingBlockCache {
     private final ILightReader level;
     private final BlockPos pos;
     private final BlockState[] states = new BlockState[27];
+    private final BlockPos.Mutable lookupPos = new BlockPos.Mutable();
 
     public SurroundingBlockCache(ILightReader level, BlockPos pos, BlockState self){
         this.level = level;
@@ -38,7 +39,7 @@ public class SurroundingBlockCache {
         int index = (x + 1) + (y + 1) * 3 + (z + 1) * 9;
         BlockState state = this.states[index];
         if(state == null)
-            state = this.states[index] = this.level.getBlockState(this.pos.offset(x, y, z));
+            state = this.states[index] = this.level.getBlockState(this.lookupPos.set(this.pos.getX() + x, this.pos.getY() + y, this.pos.getZ() + z));
         return state;
     }
 }

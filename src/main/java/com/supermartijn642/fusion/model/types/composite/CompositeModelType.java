@@ -329,7 +329,7 @@ public class CompositeModelType implements ModelType<CompositeModelData> {
     private static Matrix4f deserializeModelTransformEntry(JsonObject json){
         if(!json.has("type"))
             throw new JsonParseException("Transform entry must have property 'type'!");
-        if(!json.get("type").isJsonPrimitive() && json.getAsJsonPrimitive("type").isString())
+        if(!json.get("type").isJsonPrimitive() || !json.getAsJsonPrimitive("type").isString())
             throw new JsonParseException("Transform entry property 'type' must be a string!");
         String type = json.getAsJsonPrimitive("type").getAsString();
 
@@ -369,7 +369,7 @@ public class CompositeModelType implements ModelType<CompositeModelData> {
                 throw new JsonParseException("Scaling transform entry property 'scaling' must be a number or array of 3 numbers!");
             float[] origin = {0, 0, 0};
             if(json.has("origin")){
-                if(json.getAsJsonArray("origin").size() != 3)
+                if(!json.get("origin").isJsonArray() || json.getAsJsonArray("origin").size() != 3)
                     throw new JsonParseException("Scaling transform entry property 'origin' must be an array of 3 numbers!");
                 origin = new float[3];
                 JsonArray array = json.getAsJsonArray("origin");
@@ -429,7 +429,7 @@ public class CompositeModelType implements ModelType<CompositeModelData> {
             }
             float[] origin = {0, 0, 0};
             if(json.has("origin")){
-                if(json.getAsJsonArray("origin").size() != 3)
+                if(!json.get("origin").isJsonArray() || json.getAsJsonArray("origin").size() != 3)
                     throw new JsonParseException("Rotation transform entry property 'origin' must be an array of 3 numbers!");
                 origin = new float[3];
                 JsonArray array = json.getAsJsonArray("origin");

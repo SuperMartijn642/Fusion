@@ -42,10 +42,11 @@ public class EnchantmentItemModelPredicate implements ItemModelPredicate {
     public static final Serializer<EnchantmentItemModelPredicate> SERIALIZER = new Serializer<>() {
         @Override
         public EnchantmentItemModelPredicate deserialize(JsonObject json) throws JsonParseException{
+            boolean ignoreMissing = false;
             if(json.has("ignore_missing")){
                 if(!json.get("ignore_missing").isJsonPrimitive() || !json.getAsJsonPrimitive("ignore_missing").isBoolean())
                     throw new JsonParseException("Property 'ignore_missing' must be a boolean!");
-                // Ignore on this version
+                ignoreMissing = json.get("ignore_missing").getAsBoolean();
             }
 
             // Enchantment
@@ -54,7 +55,7 @@ public class EnchantmentItemModelPredicate implements ItemModelPredicate {
             if(!IdentifierUtil.isValidIdentifier(json.get("enchantment").getAsString()))
                 throw new JsonParseException("Property 'enchantment' must be a valid identifier, not '" + json.get("enchantment").getAsString() + "'!");
             ResourceLocation enchantment = new ResourceLocation(json.get("enchantment").getAsString());
-            if(!Registry.ENCHANTMENT.containsKey(enchantment))
+            if(!ignoreMissing && !Registry.ENCHANTMENT.containsKey(enchantment))
                 throw new JsonParseException("Unknown enchantment '" + enchantment + "'!");
 
             // Maximum level

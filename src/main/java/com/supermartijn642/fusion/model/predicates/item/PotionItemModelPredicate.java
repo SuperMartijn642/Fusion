@@ -42,7 +42,7 @@ public class PotionItemModelPredicate implements ItemModelPredicate {
             }
 
             if(!json.has("potion") || !json.get("potion").isJsonPrimitive() || !json.getAsJsonPrimitive("potion").isString())
-                throw new JsonParseException("Potion-predicate must have string property 'enchantment'!");
+                throw new JsonParseException("Potion-predicate must have string property 'potion'!");
             if(!IdentifierUtil.isValidIdentifier(json.get("potion").getAsString()))
                 throw new JsonParseException("Property 'potion' must be a valid identifier, not '" + json.get("potion").getAsString() + "'!");
             ResourceLocation potionIdentifier = ResourceLocation.parse(json.get("potion").getAsString());

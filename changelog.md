@@ -1,3 +1,22 @@
+### Fusion 1.3.17
+- Fixed face `uv` and `force_translucent` textures not being written by model data providers
+- Added `min_version` as an alias for `minimum_version` in the `fusion` pack metadata
+- Fixed `light_emission` not applying to model elements and faces
+- Fixed scrolling textures with loop type `reverse` showing the wrong frames when scrolling back
+- Fixed `random` texture type showing the wrong texture in item models
+- Fixed block model modifier overrides using a different random seed than the original model
+- Fixed continuous textures sometimes showing the wrong tiles
+- Fixed animated textures on translucent quads not being flagged as animated
+- Fixed `PropertyStore#getProperty` crashing when a property was only set without a context
+- Fixed element and face `shade_direction_override` never accepting a direction
+- Fixed `scrolling` texture type ignoring `emissive`, `render_type` and `tinting`
+- Fixed `potion` item predicate error message asking for property `enchantment`
+- Fixed textures given as objects with `sprite` and `force_translucent` being ignored
+- Fixed connecting textures sometimes showing wrong tiles when chunks are built on multiple threads
+- Fixed invalid `type` or `origin` in composite model transforms not giving a proper error
+- Improved performance of connecting textures
+- Improved performance of connecting texture predicates (thanks to BonsUnleashed!)
+
 ### Fusion 1.3.16a
 - Fixed crash with Sodium 0.9.3 beta 2
 

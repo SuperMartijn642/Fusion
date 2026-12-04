@@ -53,7 +53,7 @@ public class ScrollingTextureType implements TextureType<ScrollingTextureData,Ba
         for(int index = 0; index < frameCount; index++){
             float percentage = index < stepCount ?
                 stepCount > 1 ? (float)index / (stepCount - 1) : 0.5f :
-                stepCount > 1 ? 1 - (float)index / (stepCount - 1) : 0.5f;
+                stepCount > 1 ? 2 - (float)index / (stepCount - 1) : 0.5f;
             int frameTime = (index == 0 && reverse) || index == stepCount - 1 ? data.getFrameTime() + data.getLoopPause() : data.getFrameTime();
             frames.add(SpriteImageSource.AnimationFrame.of(
                 Math.round(startX + (endX - startX) * percentage),

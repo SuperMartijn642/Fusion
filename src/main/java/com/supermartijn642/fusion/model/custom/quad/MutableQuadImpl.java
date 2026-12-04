@@ -371,7 +371,7 @@ public class MutableQuadImpl implements MutableQuad {
 
         Direction facing = this.facing();
         for(int i = 0; i < 4; i++)
-            quad.normal(0, facing.getStepX(), facing.getStepY(), facing.getStepZ());
+            quad.normal(i, facing.getStepX(), facing.getStepY(), facing.getStepZ());
         quad.nominalFace(facing);
 
         quad.colorIndex(this.tintIndex);

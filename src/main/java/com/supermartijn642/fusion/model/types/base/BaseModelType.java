@@ -456,6 +456,7 @@ public abstract class BaseModelType<T extends BaseModelData, BUILDER extends Bas
             uvJson.add(uv.minV());
             uvJson.add(uv.maxU());
             uvJson.add(uv.maxV());
+            faceJson.add("uv", uvJson);
         }
         if(face.rotation() != null)
             faceJson.addProperty("rotation", face.rotation().angle());

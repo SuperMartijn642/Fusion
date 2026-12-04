@@ -75,6 +75,7 @@ public class BlockModelModifierBakedModel implements BlockStateModel {
     @Override
     public void collectParts(BlockAndTintGetter level, BlockPos pos, BlockState state, RandomSource random, List<BlockModelPart> parts){
         long seed = random.nextLong();
+        random.setSeed(seed);
 
         // Check whether the breaking overlay is being rendered
         boolean isBreakingOverlay = FusionClient.isRenderingBreakingOverlay();
@@ -111,6 +112,7 @@ public class BlockModelModifierBakedModel implements BlockStateModel {
     @Override
     public void collectParts(RandomSource random, List<BlockModelPart> parts){
         long seed = random.nextLong();
+        random.setSeed(seed);
 
         // Check whether the breaking overlay is being rendered
         boolean isBreakingOverlay = FusionClient.isRenderingBreakingOverlay();

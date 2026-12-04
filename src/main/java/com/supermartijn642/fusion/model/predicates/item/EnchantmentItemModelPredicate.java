@@ -46,10 +46,11 @@ public class EnchantmentItemModelPredicate implements ItemModelPredicate {
     public static final Serializer<EnchantmentItemModelPredicate> SERIALIZER = new Serializer<EnchantmentItemModelPredicate>() {
         @Override
         public EnchantmentItemModelPredicate deserialize(JsonObject json) throws JsonParseException{
+            boolean ignoreMissing = false;
             if(json.has("ignore_missing")){
                 if(!json.get("ignore_missing").isJsonPrimitive() || !json.getAsJsonPrimitive("ignore_missing").isBoolean())
                     throw new JsonParseException("Property 'ignore_missing' must be a boolean!");
-                // Ignore on this version
+                ignoreMissing = json.get("ignore_missing").getAsBoolean();
             }
 
             // Enchantment
@@ -59,9 +60,9 @@ public class EnchantmentItemModelPredicate implements ItemModelPredicate {
                 throw new JsonParseException("Property 'enchantment' must be a valid identifier, not '" + json.get("enchantment").getAsString() + "'!");
             ResourceLocation enchantmentIdentifier = new ResourceLocation(json.get("enchantment").getAsString());
             Enchantment enchantment = ForgeRegistries.ENCHANTMENTS.getValue(enchantmentIdentifier);
-            if(enchantment == null)
+            if(enchantment == null && !ignoreMissing)
                 throw new JsonParseException("Unknown enchantment '" + enchantmentIdentifier + "'!");
-            int enchantmentId = Enchantment.getEnchantmentID(enchantment);
+            int enchantmentId = enchantment == null ? -1 : Enchantment.getEnchantmentID(enchantment);
 
             // Maximum level
             int maxLevel = 255;
@@ -112,7 +113,7 @@ public class EnchantmentItemModelPredicate implements ItemModelPredicate {
 
     @Override
     public boolean test(ItemStack stack){
-        if(!stack.hasTagCompound())
+        if(this.enchantment == -1 || !stack.hasTagCompound())
             return this.minLevel == 0;
         NBTTagList enchantmentsTag = stack.getItem() == Items.ENCHANTED_BOOK ? ItemEnchantedBook.getEnchantments(stack) : stack.getEnchantmentTagList();
         if(!enchantmentsTag.hasNoTags()){

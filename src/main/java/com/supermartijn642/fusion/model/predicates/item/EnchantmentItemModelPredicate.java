@@ -2,6 +2,7 @@ package com.supermartijn642.fusion.model.predicates.item;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
+import com.supermartijn642.fusion.api.model.predicates.item.DefaultItemModelPredicates;
 import com.supermartijn642.fusion.api.model.predicates.item.ItemModelPredicate;
 import com.supermartijn642.fusion.api.util.Serializer;
 import com.supermartijn642.fusion.util.IdentifierUtil;
@@ -11,6 +12,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
+
+import java.util.Objects;
 
 /**
  * Created 20/09/2024 by SuperMartijn642
@@ -40,10 +43,11 @@ public class EnchantmentItemModelPredicate implements ItemModelPredicate {
     public static final Serializer<EnchantmentItemModelPredicate> SERIALIZER = new Serializer<>() {
         @Override
         public EnchantmentItemModelPredicate deserialize(JsonObject json) throws JsonParseException{
+            boolean ignoreMissing = false;
             if(json.has("ignore_missing")){
                 if(!json.get("ignore_missing").isJsonPrimitive() || !json.getAsJsonPrimitive("ignore_missing").isBoolean())
                     throw new JsonParseException("Property 'ignore_missing' must be a boolean!");
-                // Ignore on this version
+                ignoreMissing = json.get("ignore_missing").getAsBoolean();
             }
 
             // Enchantment
@@ -53,7 +57,7 @@ public class EnchantmentItemModelPredicate implements ItemModelPredicate {
                 throw new JsonParseException("Property 'enchantment' must be a valid identifier, not '" + json.get("enchantment").getAsString() + "'!");
             ResourceLocation enchantmentIdentifier = new ResourceLocation(json.get("enchantment").getAsString());
             Enchantment enchantment = BuiltInRegistries.ENCHANTMENT.get(enchantmentIdentifier);
-            if(enchantment == null)
+            if(enchantment == null && !ignoreMissing)
                 throw new JsonParseException("Unknown enchantment '" + enchantmentIdentifier + "'!");
 
             // Maximum level
@@ -105,11 +109,20 @@ public class EnchantmentItemModelPredicate implements ItemModelPredicate {
 
     @Override
     public boolean test(ItemStack stack){
+        if(this.enchantment == null)
+            return this.minLevel == 0;
         ItemEnchantments enchantments = stack.get(EnchantmentHelper.getComponentType(stack));
         if(enchantments == null || enchantments.isEmpty())
             return this.minLevel == 0;
         int level = enchantments.getLevel(this.enchantment);
         return level >= this.minLevel && level <= this.maxLevel;
+    }
+
+    @Override
+    public ItemModelPredicate simplify(){
+        if(this.enchantment == null)
+            return this.minLevel == 0 ? DefaultItemModelPredicates.always() : DefaultItemModelPredicates.never();
+        return this;
     }
 
     @Override
@@ -121,12 +134,12 @@ public class EnchantmentItemModelPredicate implements ItemModelPredicate {
     public final boolean equals(Object o){
         if(!(o instanceof EnchantmentItemModelPredicate that)) return false;
 
-        return this.minLevel == that.minLevel && this.maxLevel == that.maxLevel && this.enchantment.equals(that.enchantment);
+        return this.minLevel == that.minLevel && this.maxLevel == that.maxLevel && Objects.equals(this.enchantment, that.enchantment);
     }
 
     @Override
     public int hashCode(){
-        int result = this.enchantment.hashCode();
+        int result = Objects.hashCode(this.enchantment);
         result = 31 * result + this.minLevel;
         result = 31 * result + this.maxLevel;
         return result;

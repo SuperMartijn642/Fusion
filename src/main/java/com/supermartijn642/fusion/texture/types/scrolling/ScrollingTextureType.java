@@ -3,6 +3,7 @@ package com.supermartijn642.fusion.texture.types.scrolling;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.supermartijn642.fusion.api.model.custom.quad.MutableQuad;
+import com.supermartijn642.fusion.api.texture.DefaultTextureTypes;
 import com.supermartijn642.fusion.api.texture.TextureType;
 import com.supermartijn642.fusion.api.texture.custom.*;
 import com.supermartijn642.fusion.api.texture.types.base.BaseTextureData;
@@ -90,7 +91,13 @@ public class ScrollingTextureType implements TextureType<ScrollingTextureData,Ba
 
     @Override
     public ScrollingTextureData deserialize(JsonObject json) throws JsonParseException{
+        // Deserialize base properties
+        BaseTextureData base = DefaultTextureTypes.BASE.deserialize(json);
+        // Copy base properties
         ScrollingTextureData.Builder builder = ScrollingTextureData.builder();
+        builder.renderType(base.getRenderType());
+        builder.emissive(base.isEmissive());
+        builder.tinting(base.getTinting());
         if(json.has("from")){
             if(!json.get("from").isJsonPrimitive() || !json.getAsJsonPrimitive("from").isString())
                 throw new JsonParseException("Property 'from' must be a string!");
@@ -164,7 +171,8 @@ public class ScrollingTextureType implements TextureType<ScrollingTextureData,Ba
 
     @Override
     public JsonObject serialize(ScrollingTextureData data){
-        JsonObject json = new JsonObject();
+        // Serialize base properties
+        JsonObject json = DefaultTextureTypes.BASE.serialize(data);
         if(data.getStartPosition() != ScrollingTextureData.Position.TOP_LEFT)
             json.addProperty("from", data.getStartPosition().name().toLowerCase(Locale.ROOT));
         if(data.getEndPosition() != ScrollingTextureData.Position.BOTTOM_LEFT)

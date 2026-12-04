@@ -85,7 +85,7 @@ public class ScrollingTextureDataBuilderImpl implements ScrollingTextureData.Bui
     }
 
     /**
-     * Sets the loop type. By default, this will be set to {@link ScrollingTextureData.LoopType#RESET}.
+     * Sets the loop type. By default, this will be set to {@link ScrollingTextureData.LoopType#WRAP}.
      * @see ScrollingTextureData.LoopType
      */
     public ScrollingTextureDataBuilderImpl loopType(ScrollingTextureData.LoopType type){

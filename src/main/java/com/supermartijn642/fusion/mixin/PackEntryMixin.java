@@ -50,7 +50,7 @@ public class PackEntryMixin {
         method = "extractContent",
         at = @At("HEAD")
     )
-    private void renderBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean isHovered, float partialTicks, CallbackInfo ci){
+    private void renderBackground(GuiGraphicsExtractor graphics, boolean isHovered, CallbackInfo ci){
         if(this.metadata == null)
             return;
         //noinspection DataFlowIssue
@@ -62,11 +62,11 @@ public class PackEntryMixin {
         method = "extractContent",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blit(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIFFIIII)V",
+            target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blit(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIFFIIII)V",
             shift = At.Shift.AFTER
         )
     )
-    private void renderIcon(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean isHovered, float partialTicks, CallbackInfo ci){
+    private void renderIcon(GuiGraphicsExtractor graphics, boolean isHovered, CallbackInfo ci){
         if(this.metadata == null)
             return;
         //noinspection DataFlowIssue

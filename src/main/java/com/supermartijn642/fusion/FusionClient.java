@@ -16,14 +16,13 @@ import com.supermartijn642.fusion.model.predicates.blockstate.*;
 import com.supermartijn642.fusion.model.predicates.item.*;
 import com.supermartijn642.fusion.texture.TextureTypeRegistryImpl;
 import com.supermartijn642.fusion.texture.types.connecting.predicates.*;
-import com.supermartijn642.fusion.util.IdentifierUtil;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.ModLoadingContext;
-import net.neoforged.neoforge.client.event.ModelEvent;
+import net.neoforged.neoforge.client.model.UnbakedModelLoader;
+import net.neoforged.neoforge.client.registries.NeoForgeClientRegistries;
+import net.neoforged.neoforge.registries.DeferredRegister;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import java.util.function.Consumer;
 
 /**
  * Created 26/04/2023 by SuperMartijn642
@@ -106,9 +105,9 @@ public class FusionClient {
         EntityModelPredicateRegistryImpl.registerPredicate(Fusion.identifier("dimension"), DimensionEntityModelPredicate.SERIALIZER);
 
         // Register Fusion model loader
-        ModLoadingContext.get().getActiveContainer().getEventBus().addListener(
-            (Consumer<ModelEvent.RegisterLoaders>)e -> e.register(IdentifierUtil.withFusionNamespace("model"), new FusionModelLoader())
-        );
+        DeferredRegister<UnbakedModelLoader<?>> modelLoaders = DeferredRegister.create(NeoForgeClientRegistries.UNBAKED_MODEL_LOADER, Fusion.MODID);
+        modelLoaders.register("model", FusionModelLoader::new);
+        modelLoaders.register(ModLoadingContext.get().getActiveContainer().getEventBus());
     }
 
     public static void finalizeRegistries(){

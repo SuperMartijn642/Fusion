@@ -1,5 +1,5 @@
 plugins {
-    id "com.supermartijn642.mod-dev.neoforge" version "1.1.0"
+    id "com.supermartijn642.mod-dev.neoforge" version "1.1.2"
 }
 
 repositories {
@@ -10,8 +10,8 @@ dependencies {
     // ModernFix
 //    runtimeOnly "curse.maven:modernfix-790626:6171686"
     // Sodium
-    compileOnly "net.caffeinemc:sodium-neoforge-mod:0.9.1+mc26.2"
-//    runtimeOnly "net.caffeinemc:sodium-neoforge:0.9.1+mc26.2"
+    compileOnly "net.caffeinemc:sodium-neoforge-mod:0.9.4+mc26.4"
+//    runtimeOnly "net.caffeinemc:sodium-neoforge:0.9.4+mc26.4"
     // Iris
     compileOnly "maven.modrinth:iris:1.11.2+26.2-neoforge"
 

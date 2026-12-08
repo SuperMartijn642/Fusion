@@ -8,13 +8,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ActiveTextCollector;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.TextAlignment;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.MultiLineLabel;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.packs.PackSelectionModel;
 import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.state.gui.GuiTextRenderState;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
@@ -97,8 +97,8 @@ public class MinimumVersionWarningScreen extends Screen {
 
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks){
-        super.extractRenderState(graphics, mouseX, mouseY, partialTicks);
+    public void extractRenderState(GuiGraphicsExtractor graphics){
+        super.extractRenderState(graphics);
         Matrix3x2fStack poseStack = graphics.pose();
         poseStack.pushMatrix();
         poseStack.translate(this.width / 2f, this.height / 2f - 110);
@@ -115,7 +115,7 @@ public class MinimumVersionWarningScreen extends Screen {
         poseStack.translate(this.width / 2f, (this.height - middleHeight) / 2f);
 
         graphics.fill(-98, 0, 98, 36, ARGB.color(70, 255, 255, 255));
-        graphics.blit(RenderPipelines.GUI_TEXTURED, this.pack.getIconTexture(), -96, 2, 0, 0, 32, 32, 32, 32);
+        graphics.blit(GuiPipeline.TEXTURED, this.pack.getIconTexture(), -96, 2, 0, 0, 32, 32, 32, 32);
         graphics.text(this.font, this.packName, -62, 3, ARGB.color(255, 16777215));
         ActiveTextCollector dummyTextCollector = graphics.textRenderer();
         this.packDescription.visitLines(TextAlignment.LEFT, -62, 14, 10, new ActiveTextCollector() { // I want not-white text, so now I have to do this garbage
@@ -138,7 +138,7 @@ public class MinimumVersionWarningScreen extends Screen {
                 if(ARGB.as8BitChannel(parameters.opacity()) != 0)
                     graphics.guiRenderState.addText(textRenderState);
 
-                ActiveTextCollector.findElementUnderCursor(textRenderState, mouseX, mouseY, s -> {});
+                ActiveTextCollector.findElementUnderCursor(textRenderState, graphics.mouseX(), graphics.mouseY(), s -> {});
             }
 
             @Override

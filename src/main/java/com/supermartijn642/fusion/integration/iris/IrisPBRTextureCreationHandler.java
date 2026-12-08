@@ -30,6 +30,7 @@ import java.io.InputStream;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.util.*;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -50,6 +51,10 @@ public class IrisPBRTextureCreationHandler {
      */
     private static final Constructor<?> pbrSpriteContentsConstructor, pbrTextureAtlasSpriteConstructor;
     private static final Field pbrSpriteContentsField;
+    /**
+     * {@link PBRAtlasTexture} still extends the removed {@code Dumpable} interface in the Iris version Fusion compiles against, so its methods have to be called via reflection.
+     */
+    private static final Method pbrAtlasAddSpriteMethod;
 
     static{
         try{
@@ -74,6 +79,19 @@ public class IrisPBRTextureCreationHandler {
 
             pbrSpriteContentsField = AtlasPBRLoader.PBRTextureAtlasSprite.class.getDeclaredField("pbrContents");
             pbrSpriteContentsField.setAccessible(true);
+
+            // PBRAtlasTexture#addSprite
+            Method addSprite = null;
+            for(Method method : PBRAtlasTexture.class.getDeclaredMethods()){
+                if(method.getName().equals("addSprite") && method.getParameterCount() == 1 && method.getParameterTypes()[0].isAssignableFrom(AtlasPBRLoader.PBRTextureAtlasSprite.class)){
+                    addSprite = method;
+                    break;
+                }
+            }
+            if(addSprite == null)
+                throw new IllegalStateException("Could not find PBRAtlasTexture#addSprite method!");
+            addSprite.setAccessible(true);
+            pbrAtlasAddSpriteMethod = addSprite;
         }catch(Exception e){
             throw new RuntimeException("Fusion failed to make Iris' PBRSpriteContents and PBRTextureAtlasSprite constructors accessible!", e);
         }
@@ -180,7 +198,11 @@ public class IrisPBRTextureCreationHandler {
                 holder.setNormalSprite(sprite);
             else
                 holder.setSpecularSprite(sprite);
-            atlas.addSprite(sprite);
+            try{
+                pbrAtlasAddSpriteMethod.invoke(atlas, sprite);
+            }catch(InvocationTargetException | IllegalAccessException e){
+                throw new RuntimeException(e);
+            }
         }
     }
 

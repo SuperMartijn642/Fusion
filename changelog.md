@@ -1,3 +1,5 @@
+## Update to Minecraft 26.4
+
 ### Fusion 1.3.16a
 - Fixed crash with Sodium 0.9.3 beta 2
 

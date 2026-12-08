@@ -6,7 +6,7 @@ dependencies {
     // ModernFix
 //    runtimeOnly "curse.maven:modernfix-790626:6171685"
     // Sodium
-    compileOnly "maven.modrinth:sodium:mc26.2-0.9.1-fabric"
+    compileOnly "maven.modrinth:sodium:mc26.4r2-0.9.4-beta.2-fabric"
     // Iris
     compileOnly "maven.modrinth:iris:1.11.2+26.2-fabric"
 

@@ -12,6 +12,7 @@
     "fabric.FabricBlockGetterMixin",
     "fabric.FabricDataGenHelperMixin",
     "fabric.ModNioPackResourcesMixin",
+    "fabric.TerrainAltModelBlockRendererImplMixin",
     "AgeableMobMixin",
     "AtlasConfigMixin",
     "BlockFeatureRendererMixin",

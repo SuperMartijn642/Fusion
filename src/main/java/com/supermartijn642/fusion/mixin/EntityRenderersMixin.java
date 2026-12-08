@@ -1,18 +1,16 @@
 package com.supermartijn642.fusion.mixin;
 
-import com.google.common.collect.ImmutableMap;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
 import com.supermartijn642.fusion.entity.EntityModelModifierManager;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.EntityRenderers;
-import net.minecraft.world.entity.Entity;
+import net.minecraft.core.Holder;
 import net.minecraft.world.entity.EntityType;
-import org.spongepowered.asm.mixin.*;
+import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-
-import java.util.Map;
 
 /**
  * Created 23/09/2024 by SuperMartijn642
@@ -20,31 +18,14 @@ import java.util.Map;
 @Mixin(EntityRenderers.class)
 public class EntityRenderersMixin {
 
-    @Final
-    @Mutable
-    @Shadow
-    private static Map<EntityType<?>,EntityRendererProvider<?>> PROVIDERS;
-    @Unique
-    private static Map<EntityType<?>,EntityRendererProvider<?>> providersCopy;
-
-    @Inject(
+    @WrapOperation(
         method = "createEntityRenderers",
-        at = @At("HEAD")
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/entity/EntityRendererProvider;create(Lnet/minecraft/client/renderer/entity/EntityRendererProvider$Context;)Lnet/minecraft/client/renderer/entity/EntityRenderer;"
+        )
     )
-    private static void interceptRendererCreation(EntityRendererProvider.Context context, CallbackInfoReturnable<?> ci){
-        ImmutableMap.Builder<EntityType<?>,EntityRendererProvider<?>> builder = ImmutableMap.builder();
-        //noinspection unchecked
-        PROVIDERS.forEach((entityType, rendererProvider) -> builder.put(entityType, c -> (EntityRenderer<Entity,?>)EntityModelModifierManager.handleRendererCreation(entityType, rendererProvider, c)));
-        providersCopy = PROVIDERS;
-        PROVIDERS = builder.build();
-    }
-
-    @Inject(
-        method = "createEntityRenderers",
-        at = @At("TAIL")
-    )
-    private static void resetProviderMap(EntityRendererProvider.Context context, CallbackInfoReturnable<?> ci){
-        PROVIDERS = providersCopy;
-        providersCopy = null;
+    private static EntityRenderer<?,?> interceptRendererCreation(EntityRendererProvider<?> provider, EntityRendererProvider.Context context, Operation<EntityRenderer<?,?>> original, @Local Holder.Reference<EntityType<?>> type){
+        return EntityModelModifierManager.handleRendererCreation(type.value(), provider, context);
     }
 }

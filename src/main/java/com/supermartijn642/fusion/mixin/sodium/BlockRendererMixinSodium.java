@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.sugar.Local;
 import com.supermartijn642.fusion.api.texture.SpriteHelper;
 import com.supermartijn642.fusion.api.texture.custom.TextureInstance;
 import com.supermartijn642.fusion.api.texture.types.base.BaseTextureData;
+import com.supermartijn642.fusion.integration.sodium.SodiumCompat;
 import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierBakedModel;
 import com.supermartijn642.fusion.model.modifiers.block.ModelsByRandomOffset;
 import com.supermartijn642.fusion.texture.QuadTintingHelper;
@@ -92,7 +93,7 @@ public abstract class BlockRendererMixinSodium extends AbstractBlockRenderContex
     )
     private void tintQuad(MutableQuadViewImpl quad, CallbackInfo ci){
         // In case texture has a custom tinting set, replace the original tinting
-        if(quad.getTintIndex() == 39216){
+        if(SodiumCompat.getTintIndex(quad) == 39216){
             TextureAtlasSprite sprite = quad.sprite(SpriteFinderCache.forBlockAtlas());
             TextureInstance<?> textureInstance = SpriteHelper.getTextureInstance(sprite);
             if(textureInstance != null && textureInstance.getCustomData() instanceof BaseTextureData data){
@@ -100,7 +101,7 @@ public abstract class BlockRendererMixinSodium extends AbstractBlockRenderContex
                 if(tinting != null){
                     int color = -16777216 | QuadTintingHelper.getInWorldColor(tinting, this.state, this.slice, this.pos);
                     for(int i = 0; i < 4; ++i)
-                        quad.setColor(i, ColorMixer.mulComponentWise(color, quad.getColor(i)));
+                        quad.setColor(i, ColorMixer.mulComponentWise(color, quad.baseColor(i)));
                     ci.cancel();
                 }
             }

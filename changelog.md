@@ -1,4 +1,4 @@
-## Update to Minecraft 26.3
+## Update to Minecraft 26.4
 
 ### Fusion 1.3.17
 - Fixed face `uv` and `force_translucent` textures not being written by model data providers

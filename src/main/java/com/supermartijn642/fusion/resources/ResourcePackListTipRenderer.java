@@ -4,8 +4,8 @@ import com.supermartijn642.fusion.Fusion;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.screens.packs.PackSelectionModel;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
@@ -25,7 +25,7 @@ public class ResourcePackListTipRenderer {
     }
 
     public static void renderIcon(FusionPackMetadata metadata, boolean isVanillaCompatible, GuiGraphicsExtractor graphics, int x, int y, int width, int height){
-        graphics.blit(RenderPipelines.GUI_TEXTURED, FUSION_LOGO, x, y, 0, 0, 12, 12, 12, 12);
+        graphics.blit(GuiPipeline.TEXTURED, FUSION_LOGO, x, y, 0, 0, 12, 12, 12, 12);
     }
 
     public static Component getWarningMessage(FusionPackMetadata metadata, boolean isVanillaCompatible){

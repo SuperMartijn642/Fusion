@@ -1,9 +1,9 @@
 package com.supermartijn642.fusion.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
-import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
-import com.mojang.blaze3d.vertex.QuadInstance;
 import com.supermartijn642.fusion.api.texture.SpriteHelper;
 import com.supermartijn642.fusion.api.texture.custom.TextureInstance;
 import com.supermartijn642.fusion.api.texture.types.base.BaseTextureData;
@@ -21,9 +21,7 @@ import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.client.model.data.ModelData;
 import org.joml.Vector3fc;
-import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -39,10 +37,6 @@ import java.util.BitSet;
 @Mixin(ModelBlockRenderer.class)
 public class ModelBlockRendererMixin {
 
-    @Final
-    @Shadow
-    private QuadInstance quadInstance;
-
     @Unique
     private final ModelsByRandomOffset modelsByRandomOffset = new ModelsByRandomOffset();
     @Unique
@@ -54,26 +48,23 @@ public class ModelBlockRendererMixin {
     }
 
     @Shadow
-    private void tesselateBlock(BlockQuadOutput output, float x, float y, float z, BlockAndTintGetter level, BlockPos pos, BlockState state, BlockStateModel model, long seed, ModelData modelData){
+    private void tesselateBlock(BlockQuadOutput output, float x, float y, float z, BlockAndTintGetter level, BlockPos pos, BlockState state, BlockStateModel model, long seed){
         throw new AssertionError();
     }
 
     @Inject(
-        method = "tesselateBlock(Lnet/minecraft/client/renderer/block/BlockQuadOutput;FFFLnet/minecraft/client/renderer/block/BlockAndTintGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/client/renderer/block/dispatch/BlockStateModel;JLnet/minecraftforge/client/model/data/ModelData;)V",
+        method = "tesselateBlock",
         at = @At("HEAD"),
         cancellable = true
     )
-    private void collectModelsByOffset(BlockQuadOutput output, float x, float y, float z, BlockAndTintGetter level, BlockPos pos, BlockState state, BlockStateModel model, long seed, ModelData modelData, CallbackInfo ci){
+    private void collectModelsByOffset(BlockQuadOutput output, float x, float y, float z, BlockAndTintGetter level, BlockPos pos, BlockState state, BlockStateModel model, long seed, CallbackInfo ci){
         if(!(model instanceof BlockModelModifierBakedModel))
             return;
         this.modelsByRandomOffset.setContext(pos, state.getOffset(pos));
         try{
-            ((BlockModelModifierBakedModel)model).collectByOffset(this.modelsByRandomOffset, level, pos, state, modelData);
+            ((BlockModelModifierBakedModel)model).collectByOffset(this.modelsByRandomOffset, level, pos, state);
             this.modelsByRandomOffset.foreach(
-                entry -> {
-                    ModelData subData = entry.getModelData(level, pos, state, ModelData.EMPTY);
-                    this.tesselateBlock(output, x, y, z, level, pos, state, entry, seed, subData);
-                }
+                entry -> this.tesselateBlock(output, x, y, z, level, pos, state, entry, seed)
             );
         }finally{
             this.modelsByRandomOffset.reset();
@@ -82,7 +73,7 @@ public class ModelBlockRendererMixin {
     }
 
     @ModifyExpressionValue(
-        method = "tesselateBlock(Lnet/minecraft/client/renderer/block/BlockQuadOutput;FFFLnet/minecraft/client/renderer/block/BlockAndTintGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/client/renderer/block/dispatch/BlockStateModel;JLnet/minecraftforge/client/model/data/ModelData;)V",
+        method = "tesselateBlock",
         at = @At(
             value = "INVOKE",
             target = "Lnet/minecraft/world/level/block/state/BlockState;getOffset(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/phys/Vec3;"
@@ -104,16 +95,16 @@ public class ModelBlockRendererMixin {
         this.fusionTintsComputed.clear();
     }
 
-    @WrapWithCondition(
+    @WrapOperation(
         method = "putQuadWithTint",
         at = @At(
             value = "INVOKE",
-            target = "Lcom/mojang/blaze3d/vertex/QuadInstance;multiplyColor(I)V"
+            target = "Lnet/minecraft/client/renderer/block/ModelBlockRenderer;getTintColor(Lnet/minecraft/client/renderer/block/BlockAndTintGetter;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;I)I"
         )
     )
-    private boolean tintQuadCached(QuadInstance quadInstance, int originalTint, @Local BlockAndTintGetter level, @Local BlockState state, @Local BlockPos pos, @Local BakedQuad quad){
+    private int tintQuadCached(ModelBlockRenderer renderer, BlockAndTintGetter level, BlockState state, BlockPos pos, int tintIndex, Operation<Integer> original, @Local BakedQuad quad){
         // Intercept quads that have a custom Fusion tinting
-        if(quad.materialInfo().tintIndex() == 39216){
+        if(tintIndex == 39216){
             // Get the sprite instance
             TextureAtlasSprite sprite = quad.materialInfo().sprite();
             TextureInstance<?> textureInstance = SpriteHelper.getTextureInstance(sprite);
@@ -135,12 +126,10 @@ public class ModelBlockRendererMixin {
                             this.fusionTintValues.set(tinting.ordinal(), tint);
                         this.fusionTintsComputed.set(tinting.ordinal());
                     }
-                    // Apply tint
-                    this.quadInstance.multiplyColor(tint);
-                    return false;
+                    return tint;
                 }
             }
         }
-        return true;
+        return original.call(renderer, level, state, pos, tintIndex);
     }
 }

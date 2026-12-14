@@ -1,13 +1,9 @@
 package com.supermartijn642.fusion.model.modifiers.block;
 
 import com.supermartijn642.fusion.model.CombinedBlockStateModel;
-import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.client.model.data.ModelData;
-import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
@@ -32,11 +28,9 @@ public class ModelsByRandomOffset {
         this.defaultBlockOffset = defaultBlockOffset;
     }
 
-    public void add(RandomOffsetFunction offset, BlockStateModel model, @Nullable ModelData modelData){
+    public void add(RandomOffsetFunction offset, BlockStateModel model){
         if(offset.equals(this.lastOffsetFunction)){
-            Entry entry = this.entries.get(this.entryIndex);
-            entry.models.add(model);
-            entry.modelData.add(modelData);
+            this.entries.get(this.entryIndex).models.add(model);
             return;
         }
         this.entryIndex++;
@@ -46,9 +40,7 @@ public class ModelsByRandomOffset {
         Entry entry = this.entries.get(this.entryIndex);
         offset.getOffset(this.defaultBlockOffset, this.blockPos, entry.offset);
         entry.models.clear();
-        entry.modelData.clear();
         entry.models.add(model);
-        entry.modelData.add(modelData);
     }
 
     public List<Entry> getEntries(){
@@ -72,7 +64,6 @@ public class ModelsByRandomOffset {
     public static class Entry extends CombinedBlockStateModel {
         final Vector3f offset = new Vector3f();
         final List<BlockStateModel> models = new ArrayList<>();
-        final List<ModelData> modelData = new ArrayList<>();
 
         public Vector3fc getOffset(){
             return this.offset;
@@ -81,12 +72,6 @@ public class ModelsByRandomOffset {
         @Override
         protected List<BlockStateModel> getModels(){
             return this.models;
-        }
-
-        @Override
-        protected ModelData getModelData(int modelIndex, BlockStateModel model, BlockAndTintGetter level, BlockPos pos, BlockState state, ModelData modelData){
-            ModelData subData = this.modelData.get(modelIndex);
-            return subData == null ? super.getModelData(modelIndex, model, level, pos, state, modelData) : subData;
         }
     }
 }

@@ -8,7 +8,6 @@ import net.minecraft.client.resources.model.sprite.Material;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.client.model.data.ModelData;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -45,17 +44,12 @@ public class WrappedBakedModel implements BlockStateModel {
     }
 
     @Override
-    public @NotNull ModelData getModelData(@NotNull BlockAndTintGetter level, @NotNull BlockPos pos, @NotNull BlockState state, @NotNull ModelData modelData){
-        return this.original.getModelData(level, pos, state, modelData);
+    public Material.Baked particleMaterial(@NotNull BlockAndTintGetter level, @NotNull BlockPos pos, @NotNull BlockState state){
+        return this.original.particleMaterial(level, pos, state);
     }
 
     @Override
-    public Material.Baked particleMaterial(@NotNull ModelData data){
-        return this.original.particleMaterial(data);
-    }
-
-    @Override
-    public void collectParts(RandomSource random, List<BlockStateModelPart> dest, ModelData data){
-        this.original.collectParts(random, dest, data);
+    public void collectParts(@NotNull BlockAndTintGetter level, @NotNull BlockPos pos, @NotNull BlockState state, RandomSource random, List<BlockStateModelPart> parts){
+        this.original.collectParts(level, pos, state, random, parts);
     }
 }

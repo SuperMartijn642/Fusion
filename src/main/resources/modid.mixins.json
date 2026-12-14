@@ -32,7 +32,6 @@
     "ModelDiscoveryMixin",
     "ModelFeatureRendererMixin",
     "ModelManagerMixin",
-    "MultiPartModelMixin",
     "OptionsMixin",
     "PackEntryMixin",
     "PackMixin",
@@ -41,8 +40,7 @@
     "SpriteLoaderMixin",
     "SpriteResourceLoaderMixin",
     "TerrainParticleMixin",
-    "TextureAtlasSpriteMixin",
-    "WeightedVariantsMixin"
+    "TextureAtlasSpriteMixin"
   ],
   "server": [],
   "injectors": {

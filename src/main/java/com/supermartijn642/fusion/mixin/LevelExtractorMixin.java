@@ -18,7 +18,6 @@ import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.client.model.data.ModelData;
 import org.joml.Vector3fc;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
@@ -59,7 +58,6 @@ public class LevelExtractorMixin {
         if(!(model instanceof BlockModelModifierBakedModel))
             return breakingState;
         BlockPos pos = breakingState.blockPos();
-        ModelData entityData = this.level.getModelDataManager().getAtOrEmpty(pos);
         List<Triple<Vector3fc,List<BlockStateModelPart>,Boolean>> parts = new ArrayList<>();
         FusionClient.IS_RENDERING_BREAKING_OVERLAY.set(true);
         List<BlockStateModelPart> partsList = dummyPartsList.get();
@@ -68,13 +66,12 @@ public class LevelExtractorMixin {
         long seed = blockState.getSeed(pos);
         this.modelsByRandomOffset.setContext(pos, blockState.getOffset(pos));
         try{
-            ((BlockModelModifierBakedModel)model).collectByOffset(this.modelsByRandomOffset, this.level, pos, blockState, null);
+            ((BlockModelModifierBakedModel)model).collectByOffset(this.modelsByRandomOffset, this.level, pos, blockState);
             List<BlockStateModelPart> finalPartsList = partsList;
             this.modelsByRandomOffset.foreach(
                 entry -> {
                     this.randomSource.setSeed(seed);
-                    ModelData modelData = entry.getModelData(this.level, pos, blockState, entityData);
-                    entry.collectParts(this.randomSource, finalPartsList, modelData);
+                    entry.collectParts(this.level, pos, blockState, this.randomSource, finalPartsList);
                     boolean translucent = entry.hasMaterialFlag(BakedQuad.FLAG_TRANSLUCENT);
                     parts.add(Triple.of(entry.getOffset(), List.copyOf(finalPartsList), translucent));
                     finalPartsList.clear();

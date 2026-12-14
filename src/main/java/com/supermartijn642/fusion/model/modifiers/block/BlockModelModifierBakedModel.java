@@ -10,8 +10,6 @@ import net.minecraft.client.resources.model.sprite.Material;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.client.model.data.ModelData;
-import net.minecraftforge.client.model.data.ModelProperty;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -21,8 +19,6 @@ import java.util.List;
  * Created 19/09/2024 by SuperMartijn642
  */
 public class BlockModelModifierBakedModel implements BlockStateModel {
-
-    private static final ModelProperty<RenderData> RENDER_DATA = new ModelProperty<>();
 
     private final BlockStateModel original;
     private final List<ConditionalModel> defaultModelOverrides;
@@ -59,86 +55,38 @@ public class BlockModelModifierBakedModel implements BlockStateModel {
         this.materialFlags = materialFlags;
     }
 
-    public void collectByOffset(ModelsByRandomOffset output, @Nullable BlockAndTintGetter level, @Nullable BlockPos pos, @Nullable BlockState state, @Nullable ModelData modelData){
-        RenderData renderData = modelData == null ? null : modelData.get(RENDER_DATA);
-        if(renderData == null)
-            renderData = this.getRenderData(null, null, null, ModelData.EMPTY);
-
+    public void collectByOffset(ModelsByRandomOffset output, @Nullable BlockAndTintGetter level, @Nullable BlockPos pos, @Nullable BlockState state){
         // Check whether the breaking overlay is being rendered
         boolean isBreakingOverlay = FusionClient.isRenderingBreakingOverlay();
 
         // Default model
-        if(renderData.defaultModel != -1){
-            ConditionalModel override = this.defaultModelOverrides.get(renderData.defaultModel);
-            if(!isBreakingOverlay || override.showBreakingOverlay)
-                output.add(override.randomOffset, override.model, renderData.defaultModelData);
-        }else
-            output.add(RandomOffsetFunction.MATCH_BLOCK, this.original, renderData.defaultModelData);
+        overrides:
+        {
+            for(ConditionalModel override : this.defaultModelOverrides){
+                if(override.conditions == null || override.conditions.test(level, pos, state)){
+                    if(!isBreakingOverlay || override.showBreakingOverlay)
+                        output.add(override.randomOffset, override.model);
+                    break overrides;
+                }
+            }
+            output.add(RandomOffsetFunction.MATCH_BLOCK, this.original);
+        }
 
         // Append models
-        for(int i = 0; i < this.appendModels.size(); i++){
-            if(renderData.appendModels[i] == -1)
-                continue;
-            ConditionalModel conditional = this.appendModels.get(i).get(renderData.appendModels[i]);
-            if(!isBreakingOverlay || conditional.showBreakingOverlay){
-                ModelData conditionalData = renderData.appendModelsData[i];
-                output.add(conditional.randomOffset, conditional.model, conditionalData);
-            }
-        }
-    }
-
-    private RenderData getRenderData(@Nullable BlockAndTintGetter level, @Nullable BlockPos pos, @Nullable BlockState state, ModelData modelData){
-        boolean hasAllArguments = level != null && pos != null && state != null;
-
-        // Default model
-        int defaultModel = -1;
-        ModelData defaultModelData = null;
-        for(int i = 0; i < this.defaultModelOverrides.size(); i++){
-            ConditionalModel override = this.defaultModelOverrides.get(i);
-            if(override.conditions == null || override.conditions.test(level, pos, state)){
-                defaultModel = i;
-                defaultModelData = hasAllArguments ? override.model.getModelData(level, pos, state, modelData) : modelData;
-            }
-        }
-        if(defaultModel == -1)
-            defaultModelData = hasAllArguments ? this.original.getModelData(level, pos, state, modelData) : modelData;
-
-        // Append models
-        int[] appendModels = new int[this.appendModels.size()];
-        ModelData[] appendModelsData = new ModelData[this.appendModels.size()];
-        appendLoop:
-        for(int i = 0; i < this.appendModels.size(); i++){
-            List<ConditionalModel> appendEntry = this.appendModels.get(i);
-            appendModels[i] = -1;
+        for(List<ConditionalModel> appendEntry : this.appendModels){
             // First model whose conditions are met is submitted
-            for(int j = 0; j < appendEntry.size(); j++){
-                ConditionalModel conditional = appendEntry.get(j);
+            for(ConditionalModel conditional : appendEntry){
                 if(conditional.conditions == null || conditional.conditions.test(level, pos, state)){
-                    appendModels[i] = j;
-                    appendModelsData[i] = hasAllArguments ? conditional.model.getModelData(level, pos, state, modelData) : modelData;
+                    if(!isBreakingOverlay || conditional.showBreakingOverlay)
+                        output.add(conditional.randomOffset, conditional.model);
                     break;
                 }
             }
         }
-
-        return new RenderData(defaultModel, defaultModelData, appendModels, appendModelsData);
     }
 
     @Override
-    public @NotNull ModelData getModelData(@NotNull BlockAndTintGetter level, @NotNull BlockPos pos, @NotNull BlockState state, @NotNull ModelData modelData){
-        return ModelData.builder()
-            .with(RENDER_DATA, this.getRenderData(level, pos, state, modelData))
-            .build();
-    }
-
-    @Override
-    public void collectParts(RandomSource random, List<BlockStateModelPart> parts, ModelData modelData){
-        // Get render data
-        RenderData renderData = modelData.get(RENDER_DATA);
-        if(renderData == null)
-            renderData = this.getRenderData(null, null, null, modelData);
-
-        // Get seed to reset random instance
+    public void collectParts(@NotNull BlockAndTintGetter level, @NotNull BlockPos pos, @NotNull BlockState state, RandomSource random, List<BlockStateModelPart> parts){
         long seed = random.nextLong();
         random.setSeed(seed);
 
@@ -146,28 +94,69 @@ public class BlockModelModifierBakedModel implements BlockStateModel {
         boolean isBreakingOverlay = FusionClient.isRenderingBreakingOverlay();
 
         // Default model
-        if(renderData.defaultModel != -1){
-            ConditionalModel override = this.defaultModelOverrides.get(renderData.defaultModel);
-            if(!isBreakingOverlay || override.showBreakingOverlay)
-                override.model.collectParts(random, parts, renderData.defaultModelData);
-        }else
-            this.original.collectParts(random, parts, renderData.defaultModelData);
+        overrides:
+        {
+            for(ConditionalModel override : this.defaultModelOverrides){
+                if(override.conditions == null || override.conditions.test(level, pos, state)){
+                    if(!isBreakingOverlay || override.showBreakingOverlay)
+                        override.model.collectParts(level, pos, state, random, parts);
+                    break overrides;
+                }
+            }
+            random.setSeed(seed);
+            this.original.collectParts(level, pos, state, random, parts);
+        }
 
         // Append models
-        for(int i = 0; i < this.appendModels.size(); i++){
-            if(renderData.appendModels[i] == -1)
-                continue;
-            ConditionalModel conditional = this.appendModels.get(i).get(renderData.appendModels[i]);
-            if(!isBreakingOverlay || conditional.showBreakingOverlay){
-                random.setSeed(seed);
-                conditional.model.collectParts(random, parts, renderData.appendModelsData[i]);
+        for(List<ConditionalModel> appendEntry : this.appendModels){
+            // First model whose conditions are met is submitted
+            for(ConditionalModel conditional : appendEntry){
+                if(conditional.conditions == null || conditional.conditions.test(level, pos, state)){
+                    if(!isBreakingOverlay || conditional.showBreakingOverlay){
+                        random.setSeed(seed);
+                        conditional.model.collectParts(level, pos, state, random, parts);
+                    }
+                    break;
+                }
             }
         }
     }
 
     @Override
     public void collectParts(RandomSource random, List<BlockStateModelPart> parts){
-        this.collectParts(random, parts, ModelData.EMPTY);
+        long seed = random.nextLong();
+        random.setSeed(seed);
+
+        // Check whether the breaking overlay is being rendered
+        boolean isBreakingOverlay = FusionClient.isRenderingBreakingOverlay();
+
+        // Default model
+        overrides:
+        {
+            for(ConditionalModel override : this.defaultModelOverrides){
+                if(override.conditions == null || override.conditions.test(null, null, null)){
+                    if(!isBreakingOverlay || override.showBreakingOverlay)
+                        override.model.collectParts(random, parts);
+                    break overrides;
+                }
+            }
+            random.setSeed(seed);
+            this.original.collectParts(random, parts);
+        }
+
+        // Append models
+        for(List<ConditionalModel> appendEntry : this.appendModels){
+            // First model whose conditions are met is submitted
+            for(ConditionalModel conditional : appendEntry){
+                if(conditional.conditions == null || conditional.conditions.test(null, null, null)){
+                    if(!isBreakingOverlay || conditional.showBreakingOverlay){
+                        random.setSeed(seed);
+                        conditional.model.collectParts(random, parts);
+                    }
+                    break;
+                }
+            }
+        }
     }
 
     @Override
@@ -176,26 +165,19 @@ public class BlockModelModifierBakedModel implements BlockStateModel {
     }
 
     @Override
-    public Material.Baked particleMaterial(@NotNull ModelData data){
-        // Get render data
-        RenderData renderData = data.get(RENDER_DATA);
-        if(renderData == null)
-            return this.particleMaterial();
-
-        if(renderData.defaultModel != -1){
-            ConditionalModel override = this.defaultModelOverrides.get(renderData.defaultModel);
-            return override.model.particleMaterial(renderData.defaultModelData);
+    public Material.Baked particleMaterial(@NotNull BlockAndTintGetter level, @NotNull BlockPos pos, @NotNull BlockState state){
+        for(ConditionalModel override : this.defaultModelOverrides){
+            if(override.conditions == null || override.conditions.test(level, pos, state))
+                return override.model.particleMaterial(level, pos, state);
         }
-        return this.original.particleMaterial(renderData.defaultModelData);
+        return this.original.particleMaterial(level, pos, state);
     }
 
+    @Override
     public @BakedQuad.MaterialFlags int materialFlags(){
         return this.materialFlags;
     }
 
     record ConditionalModel(BlockStateModel model, @Nullable BlockStateModelPredicate conditions, boolean showBreakingOverlay, RandomOffsetFunction randomOffset) {
-    }
-
-    private record RenderData(int defaultModel, ModelData defaultModelData, int[] appendModels, ModelData[] appendModelsData) {
     }
 }

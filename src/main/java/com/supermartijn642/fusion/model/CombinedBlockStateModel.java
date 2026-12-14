@@ -8,8 +8,6 @@ import net.minecraft.client.resources.model.sprite.Material;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.client.model.data.ModelData;
-import net.minecraftforge.client.model.data.ModelProperty;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -28,31 +26,14 @@ public abstract class CombinedBlockStateModel implements BlockStateModel {
         };
     }
 
-    private static final ModelProperty<ModelData[]> SUB_MODEL_DATA = new ModelProperty<>();
-
     protected abstract List<BlockStateModel> getModels();
 
-    protected ModelData getModelData(int modelIndex, BlockStateModel model, BlockAndTintGetter level, BlockPos pos, BlockState state, ModelData modelData){
-        return model.getModelData(level, pos, state, modelData);
-    }
-
     @Override
-    public @NotNull ModelData getModelData(@NotNull BlockAndTintGetter level, @NotNull BlockPos pos, @NotNull BlockState state, @NotNull ModelData modelData){
-        List<BlockStateModel> models = this.getModels();
-        ModelData[] subModelData = new ModelData[models.size()];
-        for(int i = 0; i < models.size(); i++)
-            subModelData[i] = models.get(i).getModelData(level, pos, state, modelData);
-        return ModelData.builder().with(SUB_MODEL_DATA, subModelData).build();
-    }
-
-    @Override
-    public void collectParts(RandomSource random, List<BlockStateModelPart> parts, ModelData modelData){
-        ModelData[] subModelData = modelData.get(SUB_MODEL_DATA);
-        List<BlockStateModel> models = this.getModels();
+    public void collectParts(@NotNull BlockAndTintGetter level, @NotNull BlockPos pos, @NotNull BlockState state, RandomSource random, List<BlockStateModelPart> parts){
         long seed = random.nextLong();
-        for(int i = 0; i < models.size(); i++){
+        for(BlockStateModel model : this.getModels()){
             random.setSeed(seed);
-            models.get(i).collectParts(random, parts, subModelData == null ? ModelData.EMPTY : subModelData[i]);
+            model.collectParts(level, pos, state, random, parts);
         }
     }
 
@@ -88,8 +69,7 @@ public abstract class CombinedBlockStateModel implements BlockStateModel {
     }
 
     @Override
-    public Material.Baked particleMaterial(@NotNull ModelData modelData){
-        ModelData[] subModelData = modelData.get(SUB_MODEL_DATA);
-        return this.getModels().getFirst().particleMaterial(subModelData == null ? ModelData.EMPTY : subModelData[0]);
+    public Material.Baked particleMaterial(@NotNull BlockAndTintGetter level, @NotNull BlockPos pos, @NotNull BlockState state){
+        return this.getModels().getFirst().particleMaterial(level, pos, state);
     }
 }

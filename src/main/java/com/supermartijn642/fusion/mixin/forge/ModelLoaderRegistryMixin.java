@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
 /**
  * Created 05/06/2026 by SuperMartijn642
  */
-@Mixin(ModelLoaderRegistry.class)
+@Mixin(value = ModelLoaderRegistry.class, priority = 1100)
 public class ModelLoaderRegistryMixin {
 
     @Shadow(remap = false)

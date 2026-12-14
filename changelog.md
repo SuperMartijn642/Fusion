@@ -1,3 +1,6 @@
+### Fusion 1.3.17.1
+- Fixed crash with Sodium 0.9.3 beta 2
+
 ### Fusion 1.3.17
 - Fixed face `uv` and `force_translucent` textures not being written by model data providers
 - Added `min_version` as an alias for `minimum_version` in the `fusion` pack metadata

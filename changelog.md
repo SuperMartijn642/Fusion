@@ -1,3 +1,6 @@
+### Fusion 1.3.17.1
+- Fixed crash on startup with VintageFix and Stellar Core
+
 ### Fusion 1.3.17
 - Fixed crash with VintageFix
 - Fixed face `uv` and `force_translucent` textures not being written by model data providers

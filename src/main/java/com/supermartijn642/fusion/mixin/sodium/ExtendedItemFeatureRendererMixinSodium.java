@@ -3,6 +3,7 @@ package com.supermartijn642.fusion.mixin.sodium;
 import com.supermartijn642.fusion.api.texture.SpriteHelper;
 import com.supermartijn642.fusion.api.texture.custom.TextureInstance;
 import com.supermartijn642.fusion.api.texture.types.base.BaseTextureData;
+import com.supermartijn642.fusion.integration.sodium.SodiumCompat;
 import com.supermartijn642.fusion.texture.QuadTintingHelper;
 import net.caffeinemc.mods.sodium.client.render.frapi.render.ExtendedItemFeatureRenderer;
 import net.caffeinemc.mods.sodium.client.render.frapi.wrapper.ExtendedMutableQuadViewImpl;
@@ -30,7 +31,7 @@ public class ExtendedItemFeatureRendererMixinSodium {
         cancellable = true
     )
     private void bufferMain(MutableQuadViewImpl quad, CallbackInfo ci){
-        MutableQuadViewWrapper wrapper = ((ExtendedMutableQuadViewImpl)quad).getWrapper();
+        MutableQuadViewWrapper wrapper = SodiumCompat.getWrapper((ExtendedMutableQuadViewImpl)quad);
         // In case texture has a custom tinting set, replace the original tinting
         if(wrapper.tintIndex() == 39216){
             SodiumSpriteFinder spriteFinder = quad.getQuadAtlas() == SodiumQuadAtlas.ITEM ?

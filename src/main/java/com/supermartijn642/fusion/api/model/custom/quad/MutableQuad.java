@@ -86,17 +86,17 @@ public interface MutableQuad extends QuadAccess {
     MutableQuad sprite(TextureAtlasSprite sprite);
 
     /**
-     * Sets chunk layer and item render type to those associated with the given transparency.
+     * Sets chunk layer and item render type to those associated with the given transparency. The glint render types are reset to the defaults for the chunk layer.
      */
     MutableQuad renderLayers(Transparency transparency);
 
     /**
-     * Sets chunk layer and item render type to use when rendering the quad.
+     * Sets chunk layer and item render type to use when rendering the quad. The glint render types are reset to the defaults for the chunk layer.
      */
     MutableQuad renderLayers(ChunkSectionLayer chunkLayer, RenderType itemRenderType);
 
     /**
-     * Sets chunk layer to use when rendering the quad.
+     * Sets chunk layer to use when rendering the quad. The glint render types are reset to the defaults for the chunk layer.
      */
     MutableQuad chunkLayer(ChunkSectionLayer chunkLayer);
 

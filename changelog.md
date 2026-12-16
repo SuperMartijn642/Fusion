@@ -1,3 +1,6 @@
+### Fusion 1.3.17.2
+- Fixed translucent quads rendering as cutout on enchanted items
+
 ### Fusion 1.3.17.1
 - Fixed crash with Iris 1.12.4
 

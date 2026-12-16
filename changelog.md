@@ -1,3 +1,6 @@
+### Fusion 1.3.17.1
+- Fixed translucent quads rendering as cutout on enchanted items
+
 ## Update to Minecraft 26.4
 
 ### Fusion 1.3.17

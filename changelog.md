@@ -1,3 +1,7 @@
+### Fusion 1.3.17.1
+- Fixed translucent quads rendering as cutout on enchanted items
+- Fixed pack overrides folders not being applied
+
 ## Update to Minecraft 26.3
 
 ### Fusion 1.3.17

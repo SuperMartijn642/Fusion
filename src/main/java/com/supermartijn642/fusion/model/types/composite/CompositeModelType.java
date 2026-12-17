@@ -408,7 +408,7 @@ public class CompositeModelType implements ModelType<CompositeModelData> {
                 }
                 return new Matrix4f().identity().scaleAround(
                     (float)scaling[0], (float)scaling[1], (float)scaling[2],
-                    (float)-origin[0], (float)-origin[1], (float)-origin[2]
+                    (float)origin[0], (float)origin[1], (float)origin[2]
                 );
             }
 
@@ -443,6 +443,7 @@ public class CompositeModelType implements ModelType<CompositeModelData> {
                         default -> throw new JsonParseException("Rotation transform entry property 'axis' must be one of 'x', 'y', or 'z', not '" + axis + "'!");
                     }
                 }
+                snapRotation(matrix);
                 double[] origin = {0, 0, 0};
                 if(json.has("origin")){
                     if(!json.get("origin").isJsonArray() || json.getAsJsonArray("origin").size() != 3)
@@ -458,12 +459,25 @@ public class CompositeModelType implements ModelType<CompositeModelData> {
                         .toArray();
                 }
                 return new Matrix4f().identity()
-                    .translate((float)-origin[0], (float)-origin[1], (float)-origin[2])
+                    .translate((float)origin[0], (float)origin[1], (float)origin[2])
                     .mul(matrix)
-                    .translate((float)origin[0], (float)origin[1], (float)origin[2]);
+                    .translate((float)-origin[0], (float)-origin[1], (float)-origin[2]);
             }
         }
 
         throw new JsonParseException("Transform entry property 'type' must be one of 'translate', 'scale', or 'rotate', not '" + type + "'!");
+    }
+
+    private static void snapRotation(Matrix4f matrix){
+        // Make sure rotations by multiples of 90 degrees are exact, as vanilla compares rotated vertices exactly
+        for(int column = 0; column < 3; column++){
+            for(int row = 0; row < 3; row++){
+                float value = matrix.get(column, row);
+                if(Math.abs(value) < 1e-6f)
+                    matrix.set(column, row, 0);
+                else if(Math.abs(Math.abs(value) - 1) < 1e-6f)
+                    matrix.set(column, row, value > 0 ? 1 : -1);
+            }
+        }
     }
 }

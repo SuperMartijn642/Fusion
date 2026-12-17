@@ -380,9 +380,9 @@ public class CompositeModelType implements ModelType<CompositeModelData> {
                     origin[i] = element.getAsFloat() / 16 - 0.5f;
                 }
             }
-            Matrix4f matrix = MatrixUtil.createTranslationMatrix(-origin[0], -origin[1], -origin[2]);
+            Matrix4f matrix = MatrixUtil.createTranslationMatrix(origin[0], origin[1], origin[2]);
             matrix.mul(MatrixUtil.createScalingMatrix(scaling[0], scaling[1], scaling[2]));
-            matrix.mul(MatrixUtil.createTranslationMatrix(origin[0], origin[1], origin[2]));
+            matrix.mul(MatrixUtil.createTranslationMatrix(-origin[0], -origin[1], -origin[2]));
             return matrix;
         }
 
@@ -427,6 +427,7 @@ public class CompositeModelType implements ModelType<CompositeModelData> {
                         throw new JsonParseException("Rotation transform entry property 'axis' must be one of 'x', 'y', or 'z', not '" + axis + "'!");
                 }
             }
+            snapRotation(matrix);
             float[] origin = {0, 0, 0};
             if(json.has("origin")){
                 if(!json.get("origin").isJsonArray() || json.getAsJsonArray("origin").size() != 3)
@@ -440,12 +441,25 @@ public class CompositeModelType implements ModelType<CompositeModelData> {
                     origin[i] = element.getAsFloat() / 16 - 0.5f;
                 }
             }
-            Matrix4f m = MatrixUtil.createTranslationMatrix(-origin[0], -origin[1], -origin[2]);
+            Matrix4f m = MatrixUtil.createTranslationMatrix(origin[0], origin[1], origin[2]);
             m.mul(matrix);
-            m.mul(MatrixUtil.createTranslationMatrix(origin[0], origin[1], origin[2]));
+            m.mul(MatrixUtil.createTranslationMatrix(-origin[0], -origin[1], -origin[2]));
             return m;
         }
 
         throw new JsonParseException("Transform entry property 'type' must be one of 'translate', 'scale', or 'rotate', not '" + type + "'!");
+    }
+
+    private static void snapRotation(Matrix4f matrix){
+        // Make sure rotations by multiples of 90 degrees are exact, as vanilla compares rotated vertices exactly
+        for(int column = 0; column < 3; column++){
+            for(int row = 0; row < 3; row++){
+                float value = matrix.getElement(row, column);
+                if(Math.abs(value) < 1e-6f)
+                    matrix.setElement(row, column, 0);
+                else if(Math.abs(Math.abs(value) - 1) < 1e-6f)
+                    matrix.setElement(row, column, value > 0 ? 1 : -1);
+            }
+        }
     }
 }

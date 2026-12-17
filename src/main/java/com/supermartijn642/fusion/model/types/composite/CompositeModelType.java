@@ -26,6 +26,7 @@ import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
+import java.nio.FloatBuffer;
 import java.util.*;
 
 /**
@@ -381,9 +382,9 @@ public class CompositeModelType implements ModelType<CompositeModelData> {
                         origin[i] = element.getAsFloat() / 16 - 0.5f;
                     }
                 }
-                Matrix4f matrix = Matrix4f.createTranslateMatrix(-origin[0], -origin[1], -origin[2]);
+                Matrix4f matrix = Matrix4f.createTranslateMatrix(origin[0], origin[1], origin[2]);
                 matrix.multiply(Matrix4f.createScaleMatrix(scaling[0], scaling[1], scaling[2]));
-                matrix.multiply(Matrix4f.createTranslateMatrix(origin[0], origin[1], origin[2]));
+                matrix.multiply(Matrix4f.createTranslateMatrix(-origin[0], -origin[1], -origin[2]));
                 return matrix;
             }
 
@@ -421,6 +422,7 @@ public class CompositeModelType implements ModelType<CompositeModelData> {
                         default -> throw new JsonParseException("Rotation transform entry property 'axis' must be one of 'x', 'y', or 'z', not '" + axis + "'!");
                     }
                 }
+                snapRotation(matrix);
                 float[] origin = {0, 0, 0};
                 if(json.has("origin")){
                     if(!json.get("origin").isJsonArray() || json.getAsJsonArray("origin").size() != 3)
@@ -434,13 +436,30 @@ public class CompositeModelType implements ModelType<CompositeModelData> {
                         origin[i] = element.getAsFloat() / 16 - 0.5f;
                     }
                 }
-                Matrix4f m = Matrix4f.createTranslateMatrix(-origin[0], -origin[1], -origin[2]);
+                Matrix4f m = Matrix4f.createTranslateMatrix(origin[0], origin[1], origin[2]);
                 m.multiply(matrix);
-                m.multiply(Matrix4f.createTranslateMatrix(origin[0], origin[1], origin[2]));
+                m.multiply(Matrix4f.createTranslateMatrix(-origin[0], -origin[1], -origin[2]));
                 return m;
             }
         }
 
         throw new JsonParseException("Transform entry property 'type' must be one of 'translate', 'scale', or 'rotate', not '" + type + "'!");
+    }
+
+    private static void snapRotation(Matrix4f matrix){
+        // Make sure rotations by multiples of 90 degrees are exact, as vanilla compares rotated vertices exactly
+        FloatBuffer buffer = FloatBuffer.allocate(16);
+        matrix.store(buffer);
+        for(int column = 0; column < 3; column++){
+            for(int row = 0; row < 3; row++){
+                int index = column * 4 + row;
+                float value = buffer.get(index);
+                if(Math.abs(value) < 1e-6f)
+                    buffer.put(index, 0);
+                else if(Math.abs(Math.abs(value) - 1) < 1e-6f)
+                    buffer.put(index, value > 0 ? 1 : -1);
+            }
+        }
+        matrix.load(buffer);
     }
 }

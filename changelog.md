@@ -1,3 +1,7 @@
+### Fusion 1.3.18
+- Fixed composite `rotate` transforms of 180 degrees causing models to fail to load
+- Fixed `origin` of composite `rotate` and `scale` transforms being mirrored around the block center
+
 ### Fusion 1.3.17.1
 - Fixed translucent quads rendering as cutout on enchanted items
 

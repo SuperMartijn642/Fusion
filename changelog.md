@@ -1,3 +1,7 @@
+### Fusion 1.3.18
+- Fixed composite `rotate` transforms of 180 degrees causing models to fail to load
+- Fixed `origin` of composite `rotate` and `scale` transforms being mirrored around the block center
+
 ### Fusion 1.3.17
 - Fixed face `uv` and `force_translucent` textures not being written by model data providers
 - Added `min_version` as an alias for `minimum_version` in the `fusion` pack metadata

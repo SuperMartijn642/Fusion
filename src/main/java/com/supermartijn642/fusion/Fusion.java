@@ -23,6 +23,6 @@ public class Fusion {
         // Accept any version from the server
         ModLoadingContext.get().registerExtensionPoint(IExtensionPoint.DisplayTest.class, () -> new IExtensionPoint.DisplayTest(() -> "", (a,b) -> true));
         // Initialize Fusion stuff if this is on the client
-        DistExecutor.safeRunWhenOn(Dist.CLIENT, () -> FusionClient::init);
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> FusionClient::init);
     }
 }

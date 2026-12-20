@@ -10,7 +10,7 @@ dependencies {
     // ModernFix
 //    runtimeOnly "curse.maven:modernfix-790626:6171686"
     // Sodium
-    compileOnly "maven.modrinth:sodium:mc1.21.8-0.7.3-neoforge"
+    compileOnly "curse.maven:sodium-394468:7207591"
     compileOnly "org.sinytra.forgified-fabric-api:fabric-renderer-api-v1:3.4.0+acb05a3919"
     // Iris
     compileOnly "maven.modrinth:iris:1.9.7+1.21.10-neoforge"

@@ -8,7 +8,7 @@ dependencies {
     // Sodium
     compileOnly "maven.modrinth:sodium:mc26.3-0.9.4-fabric"
     // Iris
-    compileOnly "maven.modrinth:iris:1.11.2+26.2-fabric"
+    compileOnly "maven.modrinth:iris:1.12.3+26.3-fabric"
 
     // Just Enough Items
 //    runtimeOnly "curse.maven:jei-238222:${just_enough_items_file}"

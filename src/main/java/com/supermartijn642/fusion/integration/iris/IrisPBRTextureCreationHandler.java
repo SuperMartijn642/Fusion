@@ -28,7 +28,6 @@ import net.minecraft.server.packs.resources.ResourceMetadata;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Constructor;
-import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.*;
@@ -50,7 +49,6 @@ public class IrisPBRTextureCreationHandler {
      * {@link AtlasPBRLoader.PBRSpriteContents} has protected access. Since the constructor for {@link AtlasPBRLoader.PBRTextureAtlasSprite} requires it, we have to use reflection to create both.
      */
     private static final Constructor<?> pbrSpriteContentsConstructor, pbrTextureAtlasSpriteConstructor;
-    private static final Field pbrSpriteContentsField;
     /**
      * {@link PBRAtlasTexture} still extends the removed {@code Dumpable} interface in the Iris version Fusion compiles against, so its methods have to be called via reflection.
      */
@@ -68,7 +66,7 @@ public class IrisPBRTextureCreationHandler {
             }
             if(pbrSpriteContents == null)
                 throw new IllegalStateException("Could not find PBRSpriteContents sub-class!");
-            Constructor<?> constructor = pbrSpriteContents.getDeclaredConstructor(Identifier.class, FrameSize.class, NativeImage.class, ResourceMetadata.class, PBRType.class);
+            Constructor<?> constructor = pbrSpriteContents.getDeclaredConstructor(Identifier.class, FrameSize.class, NativeImage.class, Optional.class, Optional.class, PBRType.class);
             constructor.setAccessible(true);
             pbrSpriteContentsConstructor = constructor;
 
@@ -76,9 +74,6 @@ public class IrisPBRTextureCreationHandler {
             constructor = AtlasPBRLoader.PBRTextureAtlasSprite.class.getDeclaredConstructor(Identifier.class, pbrSpriteContents, int.class, int.class, int.class, int.class, TextureAtlasSprite.class);
             constructor.setAccessible(true);
             pbrTextureAtlasSpriteConstructor = constructor;
-
-            pbrSpriteContentsField = AtlasPBRLoader.PBRTextureAtlasSprite.class.getDeclaredField("pbrContents");
-            pbrSpriteContentsField.setAccessible(true);
 
             // PBRAtlasTexture#addSprite
             Method addSprite = null;
@@ -100,12 +95,11 @@ public class IrisPBRTextureCreationHandler {
     /**
      * Creates an instance of {@link AtlasPBRLoader.PBRTextureAtlasSprite} via reflection as it is protected.
      */
-    private static AtlasPBRLoader.PBRTextureAtlasSprite instantiatePBRTextureAtlasSprite(Identifier name, FrameSize size, NativeImage image, ResourceMetadata metadata, PBRType pbrType, int atlasWidth, int atlasHeight, int x, int y, TextureAtlasSprite baseSprite, FusionSpriteContents fusionContents){
+    private static AtlasPBRLoader.PBRTextureAtlasSprite instantiatePBRTextureAtlasSprite(Identifier name, FrameSize size, NativeImage image, PBRType pbrType, int atlasWidth, int atlasHeight, int x, int y, TextureAtlasSprite baseSprite, FusionSpriteContents fusionContents){
         try{
-            Object spriteContents = pbrSpriteContentsConstructor.newInstance(name, size, image, metadata, pbrType);
+            Object spriteContents = pbrSpriteContentsConstructor.newInstance(name, size, image, Optional.empty(), Optional.empty(), pbrType);
             AtlasPBRLoader.PBRTextureAtlasSprite sprite = (AtlasPBRLoader.PBRTextureAtlasSprite)pbrTextureAtlasSpriteConstructor.newInstance(name, spriteContents, atlasWidth, atlasHeight, x, y, baseSprite);
             sprite.contents = fusionContents;
-            pbrSpriteContentsField.set(sprite, fusionContents);
             return sprite;
         }catch(InvocationTargetException | InstantiationException | IllegalAccessException e){
             throw new RuntimeException(e);
@@ -251,7 +245,6 @@ public class IrisPBRTextureCreationHandler {
                 identifier,
                 new FrameSize(((SpriteImageSourceImpl)spriteBuilder.getImageSource()).getFrameWidth(), ((SpriteImageSourceImpl)spriteBuilder.getImageSource()).getFrameHeight()),
                 ((SpriteImageSourceImpl)spriteBuilder.getImageSource()).getImage(),
-                ResourceMetadata.EMPTY,
                 pbrType,
                 atlasWidth,
                 atlasHeight,

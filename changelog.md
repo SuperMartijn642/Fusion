@@ -1,3 +1,6 @@
+### Fusion 1.3.18.1
+- Fixed crash with Iris 1.12.4
+
 ### Fusion 1.3.18
 - Fixed composite `rotate` transforms of 180 degrees causing models to fail to load
 - Fixed `origin` of composite `rotate` and `scale` transforms being mirrored around the block center

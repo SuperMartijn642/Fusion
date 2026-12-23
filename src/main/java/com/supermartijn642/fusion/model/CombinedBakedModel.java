@@ -1,6 +1,7 @@
 package com.supermartijn642.fusion.model;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.supermartijn642.fusion.util.ChunkRenderTypeHelper;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.block.model.ItemOverrides;
@@ -61,7 +62,7 @@ public abstract class CombinedBakedModel implements BakedModel {
         for(int i = 0; i < models.size(); i++){
             BakedModel model = models.get(i);
             ModelData subData = subModelData == null ? ModelData.EMPTY : subModelData[i];
-            if(!doRenderTypeCheck || model.getRenderTypes(state, randomSource, subData).contains(renderType))
+            if(!doRenderTypeCheck || ChunkRenderTypeHelper.matchesAny(model.getRenderTypes(state, randomSource, subData), renderType))
                 quads.addAll(model.getQuads(state, side, randomSource, subData, renderType));
         }
         return quads;
@@ -143,7 +144,10 @@ public abstract class CombinedBakedModel implements BakedModel {
 
     @Override
     public List<RenderType> getRenderTypes(ItemStack itemStack, boolean fabulous){
-        return this.getModels().get(0).getRenderTypes(itemStack, fabulous);
+        List<RenderType> renderTypes = new ArrayList<>(2);
+        for(BakedModel model : this.getModels())
+            ChunkRenderTypeHelper.collectItemRenderTypes(model, itemStack, fabulous, renderTypes);
+        return renderTypes;
     }
 
     @Override

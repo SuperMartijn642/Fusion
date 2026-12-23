@@ -4,6 +4,7 @@ import com.supermartijn642.fusion.FusionClient;
 import com.supermartijn642.fusion.api.model.predicates.blockstate.BlockStateModelPredicate;
 import com.supermartijn642.fusion.integration.framedblocks.FusionFramedBlocksIntegration;
 import com.supermartijn642.fusion.model.WrappedBakedModel;
+import com.supermartijn642.fusion.util.ChunkRenderTypeHelper;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
@@ -11,6 +12,7 @@ import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.client.ChunkRenderTypeSet;
@@ -152,9 +154,9 @@ public class BlockModelModifierBakedModel extends WrappedBakedModel {
         if(renderData.defaultModel != -1){
             ConditionalModel override = this.defaultModelOverrides.get(renderData.defaultModel);
             if((!isBreakingOverlay || override.showBreakingOverlay)
-                && (!doRenderTypeCheck || override.model.getRenderTypes(state, random, renderData.defaultModelData).contains(renderType)))
+                && (!doRenderTypeCheck || ChunkRenderTypeHelper.matchesAny(override.model.getRenderTypes(state, random, renderData.defaultModelData), renderType)))
                 quads.addAll(override.model.getQuads(state, cullDirection, random, renderData.defaultModelData, renderType));
-        }else if(!doRenderTypeCheck || this.original.getRenderTypes(state, random, renderData.defaultModelData).contains(renderType))
+        }else if(!doRenderTypeCheck || ChunkRenderTypeHelper.matchesAny(this.original.getRenderTypes(state, random, renderData.defaultModelData), renderType))
             quads.addAll(this.original.getQuads(state, cullDirection, random, renderData.defaultModelData, renderType));
 
         // Append models
@@ -165,7 +167,7 @@ public class BlockModelModifierBakedModel extends WrappedBakedModel {
             if(!isBreakingOverlay || conditional.showBreakingOverlay){
                 random.setSeed(seed);
                 ModelData conditionalData = renderData.appendModelsData[i];
-                if(!doRenderTypeCheck || conditional.model.getRenderTypes(state, random, conditionalData).contains(renderType))
+                if(!doRenderTypeCheck || ChunkRenderTypeHelper.matchesAny(conditional.model.getRenderTypes(state, random, conditionalData), renderType))
                     quads.addAll(conditional.model.getQuads(state, cullDirection, random, conditionalData, renderType));
             }
         }
@@ -213,6 +215,24 @@ public class BlockModelModifierBakedModel extends WrappedBakedModel {
             }
         }
 
+        return renderTypes;
+    }
+
+    @Override
+    public List<RenderType> getRenderTypes(ItemStack stack, boolean fabulous){
+        // Use the same models as when collecting quads without model data
+        RenderData renderData = this.getRenderData(null, null, null, ModelData.EMPTY);
+        List<RenderType> renderTypes = new ArrayList<>(2);
+
+        // Default model
+        BakedModel defaultModel = renderData.defaultModel == -1 ? this.original : this.defaultModelOverrides.get(renderData.defaultModel).model;
+        ChunkRenderTypeHelper.collectItemRenderTypes(defaultModel, stack, fabulous, renderTypes);
+
+        // Append models
+        for(int i = 0; i < this.appendModels.size(); i++){
+            if(renderData.appendModels[i] != -1)
+                ChunkRenderTypeHelper.collectItemRenderTypes(this.appendModels.get(i).get(renderData.appendModels[i]).model, stack, fabulous, renderTypes);
+        }
         return renderTypes;
     }
 

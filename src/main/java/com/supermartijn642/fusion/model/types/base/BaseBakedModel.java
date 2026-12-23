@@ -228,10 +228,20 @@ public class BaseBakedModel implements BakedModel {
 
     @Override
     public ChunkRenderTypeSet getRenderTypes(@NotNull BlockState state, @NotNull RandomSource rand, @NotNull ModelData data){
+        return this.getRenderTypes(state);
+    }
+
+    private ChunkRenderTypeSet getRenderTypes(@Nullable BlockState state){
         RenderType defaultRenderType = getDefaultRenderType(state);
         return this.renderTypes.contains(defaultRenderType) ?
             this.renderTypes :
             ChunkRenderTypeSet.union(this.renderTypes, ChunkRenderTypeSet.of(defaultRenderType));
+    }
+
+    @Override
+    public List<RenderType> getRenderTypes(ItemStack stack, boolean fabulous){
+        BlockState state = stack.getItem() instanceof BlockItem ? ((BlockItem)stack.getItem()).getBlock().defaultBlockState() : null;
+        return ChunkRenderTypeHelper.getItemRenderTypes(this.getRenderTypes(state));
     }
 
     @Override
@@ -393,7 +403,15 @@ public class BaseBakedModel implements BakedModel {
                 byRenderType.values().forEach(allQuads::addAll);
                 return allQuads;
             }
-            return byRenderType.getOrDefault(renderType, Collections.emptyList());
+            if(ChunkRenderTypeHelper.isChunkRenderType(renderType))
+                return byRenderType.getOrDefault(renderType, Collections.emptyList());
+            // Collect the quads which belong to the item or moving block render type
+            List<BakedQuad> matchingQuads = new ArrayList<>();
+            byRenderType.forEach((chunkRenderType, quads) -> {
+                if(ChunkRenderTypeHelper.matches(chunkRenderType, renderType))
+                    matchingQuads.addAll(quads);
+            });
+            return matchingQuads;
         }
 
         void setCalculator(Function<Direction,Map<RenderType,List<BakedQuad>>> calculator){

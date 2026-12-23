@@ -1,6 +1,7 @@
 package com.supermartijn642.fusion.model.types.composite;
 
 import com.supermartijn642.fusion.api.model.predicates.ModelPredicate;
+import com.supermartijn642.fusion.util.ChunkRenderTypeHelper;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.model.BlockModelPart;
 import net.minecraft.client.renderer.block.model.BlockStateModel;
@@ -79,7 +80,7 @@ public class CompositeBlockStateModel implements BlockStateModel {
             BlockStateModel model = renderData.models.get(i);
             ModelData data = renderData.modelData == null ? renderData.generalModelData : renderData.modelData.get(i);
             random.setSeed(seed);
-            if(!shouldCheckRenderType || model.getRenderTypes(renderData.state, random, data).contains(renderType))
+            if(!shouldCheckRenderType || ChunkRenderTypeHelper.matchesAny(model.getRenderTypes(renderData.state, random, data), renderType))
                 model.collectParts(random, output, data, renderType);
         }
     }

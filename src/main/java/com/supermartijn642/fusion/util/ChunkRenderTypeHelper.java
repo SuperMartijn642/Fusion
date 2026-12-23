@@ -2,6 +2,8 @@ package com.supermartijn642.fusion.util;
 
 import com.google.common.collect.ImmutableMap;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.Sheets;
+import net.minecraftforge.client.ChunkRenderTypeSet;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -36,6 +38,28 @@ public class ChunkRenderTypeHelper {
 
     public static boolean isChunkRenderType(RenderType chunkRenderType){
         return RENDER_TYPES.contains(chunkRenderType);
+    }
+
+    public static boolean matches(RenderType chunkRenderType, RenderType renderType){
+        if(isChunkRenderType(renderType))
+            return chunkRenderType == renderType;
+        // Items and moving blocks have their own translucent types
+        if(renderType == Sheets.translucentItemSheet() || renderType == RenderType.translucentMovingBlock())
+            return chunkRenderType == RenderType.translucent();
+        if(renderType == Sheets.cutoutBlockSheet())
+            return chunkRenderType != RenderType.translucent();
+        // Match everything for unknown render types, so no quads go missing
+        return true;
+    }
+
+    public static boolean matchesAny(ChunkRenderTypeSet chunkRenderTypes, RenderType renderType){
+        if(isChunkRenderType(renderType))
+            return chunkRenderTypes.contains(renderType);
+        for(RenderType chunkRenderType : RENDER_TYPES){
+            if(chunkRenderTypes.contains(chunkRenderType) && matches(chunkRenderType, renderType))
+                return true;
+        }
+        return false;
     }
 
     public static int getCount(){

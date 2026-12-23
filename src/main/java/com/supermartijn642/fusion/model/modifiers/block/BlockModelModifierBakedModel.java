@@ -2,6 +2,7 @@ package com.supermartijn642.fusion.model.modifiers.block;
 
 import com.supermartijn642.fusion.FusionClient;
 import com.supermartijn642.fusion.api.model.predicates.blockstate.BlockStateModelPredicate;
+import com.supermartijn642.fusion.util.ChunkRenderTypeHelper;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.model.BlockModelPart;
 import net.minecraft.client.renderer.block.model.BlockStateModel;
@@ -142,9 +143,9 @@ public class BlockModelModifierBakedModel implements BlockStateModel {
         if(renderData.defaultModel != -1){
             ConditionalModel override = this.defaultModelOverrides.get(renderData.defaultModel);
             if((!isBreakingOverlay || override.showBreakingOverlay)
-                && (!doRenderTypeCheck || override.model.getRenderTypes(renderData.state, random, renderData.defaultModelData).contains(renderType)))
+                && (!doRenderTypeCheck || ChunkRenderTypeHelper.matchesAny(override.model.getRenderTypes(renderData.state, random, renderData.defaultModelData), renderType)))
                 override.model.collectParts(random, parts, renderData.defaultModelData, renderType);
-        }else if(!doRenderTypeCheck || this.original.getRenderTypes(renderData.state, random, renderData.defaultModelData).contains(renderType))
+        }else if(!doRenderTypeCheck || ChunkRenderTypeHelper.matchesAny(this.original.getRenderTypes(renderData.state, random, renderData.defaultModelData), renderType))
             this.original.collectParts(random, parts, renderData.defaultModelData, renderType);
 
         // Append models
@@ -155,7 +156,7 @@ public class BlockModelModifierBakedModel implements BlockStateModel {
             if(!isBreakingOverlay || conditional.showBreakingOverlay){
                 random.setSeed(seed);
                 ModelData conditionalData = renderData.appendModelsData[i];
-                if(!doRenderTypeCheck || conditional.model.getRenderTypes(renderData.state, random, conditionalData).contains(renderType))
+                if(!doRenderTypeCheck || ChunkRenderTypeHelper.matchesAny(conditional.model.getRenderTypes(renderData.state, random, conditionalData), renderType))
                     conditional.model.collectParts(random, parts, conditionalData, renderType);
             }
         }

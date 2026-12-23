@@ -1,5 +1,6 @@
 package com.supermartijn642.fusion.model;
 
+import com.supermartijn642.fusion.util.ChunkRenderTypeHelper;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.model.BlockModelPart;
 import net.minecraft.client.renderer.block.model.BlockStateModel;
@@ -62,7 +63,7 @@ public abstract class CombinedBlockStateModel implements BlockStateModel {
             random.setSeed(seed);
             BlockStateModel model = models.get(i);
             ModelData subData = subModelData == null ? ModelData.EMPTY : subModelData[i];
-            if(!doRenderTypeCheck || model.getRenderTypes(state, random, subData).contains(renderType)){
+            if(!doRenderTypeCheck || ChunkRenderTypeHelper.matchesAny(model.getRenderTypes(state, random, subData), renderType)){
                 random.setSeed(seed);
                 model.collectParts(random, parts, subData, renderType);
             }

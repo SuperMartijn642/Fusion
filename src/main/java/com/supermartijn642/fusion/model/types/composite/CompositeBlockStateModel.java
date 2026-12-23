@@ -1,6 +1,7 @@
 package com.supermartijn642.fusion.model.types.composite;
 
 import com.supermartijn642.fusion.api.model.predicates.ModelPredicate;
+import com.supermartijn642.fusion.util.ChunkRenderTypeHelper;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.block.model.ItemTransforms;
@@ -84,7 +85,7 @@ public class CompositeBlockStateModel implements BakedModel {
             BakedModel model = renderData.models.get(i);
             ModelData data = renderData.modelData == null ? renderData.generalModelData : renderData.modelData.get(i);
             random.setSeed(seed);
-            if(!shouldCheckRenderType || model.getRenderTypes(state, random, data).contains(renderType))
+            if(!shouldCheckRenderType || ChunkRenderTypeHelper.matchesAny(model.getRenderTypes(state, random, data), renderType))
                 quads.addAll(model.getQuads(state, cullDirection, random, data, renderType));
         }
         return quads;

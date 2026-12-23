@@ -408,7 +408,15 @@ public class BaseBakedModel implements IBakedModel, CustomRenderTypeBakedModel {
                 byRenderType.values().forEach(allQuads::addAll);
                 return allQuads;
             }
-            return byRenderType.getOrDefault(renderType, Collections.emptyList());
+            if(ChunkRenderTypeHelper.isChunkRenderType(renderType))
+                return byRenderType.getOrDefault(renderType, Collections.emptyList());
+            // Collect the quads which belong to the item or moving block render type
+            List<BakedQuad> matchingQuads = new ArrayList<>();
+            byRenderType.forEach((chunkRenderType, quads) -> {
+                if(ChunkRenderTypeHelper.matches(chunkRenderType, renderType))
+                    matchingQuads.addAll(quads);
+            });
+            return matchingQuads;
         }
 
         void setCalculator(Function<Direction,Map<RenderType,List<BakedQuad>>> calculator){

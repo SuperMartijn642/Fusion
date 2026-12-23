@@ -1,6 +1,7 @@
 package com.supermartijn642.fusion.util;
 
 import com.google.common.collect.ImmutableMap;
+import net.minecraft.client.renderer.Atlases;
 import net.minecraft.client.renderer.RenderType;
 import org.jetbrains.annotations.Nullable;
 
@@ -36,6 +37,18 @@ public class ChunkRenderTypeHelper {
 
     public static boolean isChunkRenderType(RenderType chunkRenderType){
         return RENDER_TYPES.contains(chunkRenderType);
+    }
+
+    public static boolean matches(RenderType chunkRenderType, RenderType renderType){
+        if(isChunkRenderType(renderType))
+            return chunkRenderType == renderType;
+        // Items use either translucent sheet depending on the graphics setting and moving blocks have their own translucent type, so accept all of them
+        if(renderType == Atlases.translucentCullBlockSheet() || renderType == Atlases.translucentItemSheet() || renderType == RenderType.translucentMovingBlock())
+            return chunkRenderType == RenderType.translucent();
+        if(renderType == Atlases.cutoutBlockSheet())
+            return chunkRenderType != RenderType.translucent();
+        // Match everything for unknown render types, so no quads go missing
+        return true;
     }
 
     public static int getCount(){

@@ -1,3 +1,6 @@
+### Fusion 1.3.18.1
+- Fixed Fusion models inside Forge multi-layer models being invisible as items
+
 ### Fusion 1.3.18
 - Fixed composite `rotate` transforms of 180 degrees not being exact
 - Fixed `origin` of composite `rotate` and `scale` transforms being mirrored around the block center

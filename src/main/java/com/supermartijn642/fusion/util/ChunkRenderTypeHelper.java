@@ -2,8 +2,17 @@ package com.supermartijn642.fusion.util;
 
 import com.google.common.collect.ImmutableMap;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.Sheets;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.client.ChunkRenderTypeSet;
+import net.neoforged.neoforge.client.RenderTypeHelper;
+import net.neoforged.neoforge.client.model.data.ModelData;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -36,6 +45,49 @@ public class ChunkRenderTypeHelper {
 
     public static boolean isChunkRenderType(RenderType chunkRenderType){
         return RENDER_TYPES.contains(chunkRenderType);
+    }
+
+    public static boolean matches(RenderType chunkRenderType, RenderType renderType){
+        if(isChunkRenderType(renderType))
+            return chunkRenderType == renderType;
+        // Moving blocks have their own translucent type, so accept it just like the translucent item sheet
+        if(renderType == Sheets.translucentItemSheet() || renderType == RenderType.translucentMovingBlock())
+            return chunkRenderType == RenderType.translucent();
+        if(renderType == Sheets.cutoutBlockSheet())
+            return chunkRenderType != RenderType.translucent();
+        // Match everything for unknown render types, so no quads go missing
+        return true;
+    }
+
+    public static boolean matchesAny(ChunkRenderTypeSet chunkRenderTypes, RenderType renderType){
+        if(isChunkRenderType(renderType))
+            return chunkRenderTypes.contains(renderType);
+        for(RenderType chunkRenderType : RENDER_TYPES){
+            if(chunkRenderTypes.contains(chunkRenderType) && matches(chunkRenderType, renderType))
+                return true;
+        }
+        return false;
+    }
+
+    public static List<RenderType> getItemRenderTypes(ChunkRenderTypeSet chunkRenderTypes){
+        List<RenderType> itemRenderTypes = new ArrayList<>(2);
+        for(RenderType chunkRenderType : chunkRenderTypes){
+            RenderType itemRenderType = RenderTypeHelper.getEntityRenderType(chunkRenderType);
+            if(!itemRenderTypes.contains(itemRenderType))
+                itemRenderTypes.add(itemRenderType);
+        }
+        return itemRenderTypes;
+    }
+
+    public static void collectItemRenderTypes(BakedModel model, ItemStack stack, List<RenderType> output){
+        // Use the chunk render types for blocks, as those are also what sub-models get filtered by when collecting quads
+        List<RenderType> itemRenderTypes = stack.getItem() instanceof BlockItem blockItem ?
+            getItemRenderTypes(model.getRenderTypes(blockItem.getBlock().defaultBlockState(), RandomSource.create(42), ModelData.EMPTY)) :
+            model.getRenderTypes(stack);
+        for(RenderType itemRenderType : itemRenderTypes){
+            if(!output.contains(itemRenderType))
+                output.add(itemRenderType);
+        }
     }
 
     public static int getCount(){

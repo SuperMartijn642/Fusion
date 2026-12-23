@@ -1,6 +1,7 @@
 package com.supermartijn642.fusion.model.types.composite;
 
 import com.supermartijn642.fusion.api.model.predicates.ModelPredicate;
+import com.supermartijn642.fusion.util.ChunkRenderTypeHelper;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.model.BakedOverrides;
 import net.minecraft.client.renderer.block.model.BakedQuad;
@@ -10,6 +11,7 @@ import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.state.BlockState;
@@ -86,7 +88,7 @@ public class CompositeBakedModel implements BakedModel {
             BakedModel model = renderData.models.get(i);
             ModelData data = renderData.modelData == null ? renderData.generalModelData : renderData.modelData.get(i);
             random.setSeed(seed);
-            if(!shouldCheckRenderType || model.getRenderTypes(state, random, data).contains(renderType))
+            if(!shouldCheckRenderType || ChunkRenderTypeHelper.matchesAny(model.getRenderTypes(state, random, data), renderType))
                 quads.addAll(model.getQuads(state, cullDirection, random, data, renderType));
         }
         return quads;
@@ -116,6 +118,19 @@ public class CompositeBakedModel implements BakedModel {
             BakedModel model = renderData.models.get(i);
             ModelData data = renderData.modelData == null ? renderData.generalModelData : renderData.modelData.get(i);
             renderTypes = ChunkRenderTypeSet.union(renderTypes, model.getRenderTypes(state, rand, data));
+        }
+        return renderTypes;
+    }
+
+    @Override
+    public List<RenderType> getRenderTypes(ItemStack stack){
+        // Use the same models as when collecting quads without model data
+        BlockState state = stack.getItem() instanceof BlockItem ? ((BlockItem)stack.getItem()).getBlock().defaultBlockState() : null;
+        List<RenderType> renderTypes = new ArrayList<>(2);
+        for(ConditionalList list : this.entries){
+            BakedModel model = list.get(null, null, state);
+            if(model != null)
+                ChunkRenderTypeHelper.collectItemRenderTypes(model, stack, renderTypes);
         }
         return renderTypes;
     }

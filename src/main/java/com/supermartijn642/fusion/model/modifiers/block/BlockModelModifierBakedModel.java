@@ -3,6 +3,7 @@ package com.supermartijn642.fusion.model.modifiers.block;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.supermartijn642.fusion.FusionClient;
 import com.supermartijn642.fusion.api.model.predicates.blockstate.BlockStateModelPredicate;
+import com.supermartijn642.fusion.util.ChunkRenderTypeHelper;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.block.model.ItemTransforms;
@@ -150,9 +151,9 @@ public class BlockModelModifierBakedModel implements BakedModel {
         if(renderData.defaultModel != -1){
             ConditionalModel override = this.defaultModelOverrides.get(renderData.defaultModel);
             if((!isBreakingOverlay || override.showBreakingOverlay)
-                && (!doRenderTypeCheck || override.model.getRenderTypes(state, random, renderData.defaultModelData).contains(renderType)))
+                && (!doRenderTypeCheck || ChunkRenderTypeHelper.matchesAny(override.model.getRenderTypes(state, random, renderData.defaultModelData), renderType)))
                 quads.addAll(override.model.getQuads(state, cullDirection, random, renderData.defaultModelData, renderType));
-        }else if(!doRenderTypeCheck || this.original.getRenderTypes(state, random, renderData.defaultModelData).contains(renderType))
+        }else if(!doRenderTypeCheck || ChunkRenderTypeHelper.matchesAny(this.original.getRenderTypes(state, random, renderData.defaultModelData), renderType))
             quads.addAll(this.original.getQuads(state, cullDirection, random, renderData.defaultModelData, renderType));
 
         // Append models
@@ -163,7 +164,7 @@ public class BlockModelModifierBakedModel implements BakedModel {
             if(!isBreakingOverlay || conditional.showBreakingOverlay){
                 random.setSeed(seed);
                 ModelData conditionalData = renderData.appendModelsData[i];
-                if(!doRenderTypeCheck || conditional.model.getRenderTypes(state, random, conditionalData).contains(renderType))
+                if(!doRenderTypeCheck || ChunkRenderTypeHelper.matchesAny(conditional.model.getRenderTypes(state, random, conditionalData), renderType))
                     quads.addAll(conditional.model.getQuads(state, cullDirection, random, conditionalData, renderType));
             }
         }

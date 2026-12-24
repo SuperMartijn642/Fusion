@@ -156,6 +156,8 @@ public class ConnectingTextureType implements TextureType<ConnectingTextureData,
 
     @Override
     public @Nullable QuadProcessor<?> initializeModelQuad(MutableQuad quad, SpriteInstance sprite, StitchedConnectingTextureData data, PropertyStore properties){
+        boolean wasEmissive = quad.emissive();
+
         // Apply base texture properties
         BaseTextureType.applyProperties(quad, data);
 
@@ -176,39 +178,67 @@ public class ConnectingTextureType implements TextureType<ConnectingTextureData,
         if(predicate == null)
             predicate = FALLBACK_PREDICATE;
 
-        // Create predicates key
-        EnumFacing facing = quad.facing();
-        TextureOrientation orientation = TextureOrientation.findOrientation(quad);
-        QuadPredicatesKey predicatesKey = new QuadPredicatesKey(
-            facing,
-            orientation,
-            predicate
-        );
-
         // Get layout handler
+        TextureOrientation orientation = TextureOrientation.findOrientation(quad);
         ConnectingTextureLayoutHandler layoutHandler = ConnectingTextureLayoutHandler.get(data.getLayout());
         boolean pieced = data.getLayout() == ConnectingTextureData.Layout.PIECED;
 
         // Find tiles that can be ignored
         List<TextureInstance<?>> tiles = data.getTiles();
         BitSet usedTiles = new BitSet();
-        if(predicate.alwaysFalse() || predicate.alwaysTrue()){
-            boolean value = predicate.alwaysTrue();
+        ConnectionPredicate simplified = predicate.simplify();
+        if(simplified.alwaysFalse() || simplified.alwaysTrue()){
+            boolean value = simplified.alwaysTrue();
             TextureConnections connections = TextureConnections.of(value, value, value, value, value, value, value, value);
             EmittableQuad dummyEmitter = EmittableQuad.create(q -> {});
             dummyEmitter.copyFrom(quad);
             orientation.applyVertexPermutation(dummyEmitter);
+            int[] emittedCount = new int[1];
             layoutHandler.processQuad(
                 dummyEmitter,
-                (tile, emitter) -> usedTiles.set(tile),
+                (tile, emitter) -> {
+                    usedTiles.set(tile);
+                    emittedCount[0]++;
+                },
                 connections
             );
+
+            // If the quad always becomes the same single tile, use that tile's quad directly
+            TextureInstance<?> tile = emittedCount[0] == 1 ? tiles.get(usedTiles.nextSetBit(0)) : null;
+            if(tile != null){
+                MutableQuad tileQuad = quad.createCopy();
+                // Adjust the quad's uv
+                SpriteInstance defaultSprite = tile.getDefaultSprite();
+                for(int i = 0; i < 4; i++){
+                    tileQuad.uv(
+                        i,
+                        defaultSprite.getU0() + (quad.u(i) - sprite.getU0()) / (sprite.getU1() - sprite.getU0()) * (defaultSprite.getU1() - defaultSprite.getU0()),
+                        defaultSprite.getV0() + (quad.v(i) - sprite.getV0()) / (sprite.getV1() - sprite.getV0()) * (defaultSprite.getV1() - defaultSprite.getV0())
+                    );
+                }
+                tileQuad.sprite(defaultSprite.getSprite());
+                // Initialize tile quad
+                QuadProcessor<?> tileProcessor = tile.initializeModelQuad(tileQuad, defaultSprite, properties);
+                // The model's emissivity gets applied to the quad again afterwards, so textures which change it still need a processor
+                if(tileQuad.emissive() == wasEmissive){
+                    quad.copyFrom(tileQuad);
+                    return tileProcessor;
+                }
+            }
         }else
             usedTiles.set(0, tiles.size());
         for(int i = 0; i < tiles.size(); i++){
             if(tiles.get(i) == null)
                 usedTiles.clear(i);
         }
+
+        // Create predicates key
+        EnumFacing facing = quad.facing();
+        QuadPredicatesKey predicatesKey = new QuadPredicatesKey(
+            facing,
+            orientation,
+            predicate
+        );
 
         // Get the number of tiles that will be used and create a mapping to store them compactly
         int usedTileCount = usedTiles.cardinality();

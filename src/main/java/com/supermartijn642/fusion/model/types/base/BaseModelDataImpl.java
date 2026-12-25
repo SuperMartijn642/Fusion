@@ -1,5 +1,6 @@
 package com.supermartijn642.fusion.model.types.base;
 
+import com.google.common.collect.ImmutableMap;
 import com.supermartijn642.fusion.api.model.custom.ModelMaterial;
 import com.supermartijn642.fusion.api.model.custom.geometry.CuboidModelGeometry;
 import com.supermartijn642.fusion.api.model.types.base.BaseModelData;
@@ -29,13 +30,13 @@ public class BaseModelDataImpl implements BaseModelData {
 
     public BaseModelDataImpl(ResourceLocation parent, Map<String,Either<String,ModelMaterial>> materials, Boolean ambientOcclusion, Boolean shade, Boolean emissive, BlockModel.GuiLight guiLight, CuboidModelGeometry geometry, Map<ItemTransforms.TransformType,ItemTransform> itemTransforms, List<ItemOverride> itemOverrides){
         this.parent = parent;
-        this.materials = Map.copyOf(materials);
+        this.materials = ImmutableMap.copyOf(materials);
         this.ambientOcclusion = ambientOcclusion;
         this.shade = shade;
         this.emissive = emissive;
         this.guiLight = guiLight;
         this.geometry = geometry;
-        this.itemTransforms = Map.copyOf(itemTransforms);
+        this.itemTransforms = ImmutableMap.copyOf(itemTransforms);
         this.itemOverrides = itemOverrides;
     }
 

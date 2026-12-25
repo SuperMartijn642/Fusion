@@ -1,5 +1,6 @@
 package com.supermartijn642.fusion.model.types.connecting;
 
+import com.google.common.collect.ImmutableMap;
 import com.supermartijn642.fusion.api.model.custom.ModelMaterial;
 import com.supermartijn642.fusion.api.model.custom.geometry.CuboidModelGeometry;
 import com.supermartijn642.fusion.api.model.types.connecting.ConnectingModelData;
@@ -24,7 +25,7 @@ public class ConnectingModelDataImpl extends BaseModelDataImpl implements Connec
 
     public ConnectingModelDataImpl(ResourceLocation parent, Map<String,Either<String,ModelMaterial>> materials, Boolean ambientOcclusion, Boolean shade, Boolean emissive, BlockModel.GuiLight guiLight, CuboidModelGeometry geometry, Map<ItemTransforms.TransformType,ItemTransform> itemTransforms, List<ItemOverride> itemOverrides, Map<String,Either<String,ConnectionPredicate>> connections){
         super(parent, materials, ambientOcclusion, shade, emissive, guiLight, geometry, itemTransforms, itemOverrides);
-        this.connections = Map.copyOf(connections);
+        this.connections = ImmutableMap.copyOf(connections);
     }
 
     @Override

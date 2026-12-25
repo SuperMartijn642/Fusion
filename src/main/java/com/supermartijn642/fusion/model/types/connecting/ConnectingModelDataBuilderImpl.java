@@ -6,7 +6,7 @@ import com.supermartijn642.fusion.api.texture.types.connecting.predicates.Connec
 import com.supermartijn642.fusion.api.util.Either;
 import com.supermartijn642.fusion.model.types.base.AbstractBaseModelDataBuilder;
 
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -18,7 +18,7 @@ public class ConnectingModelDataBuilderImpl extends AbstractBaseModelDataBuilder
         return new ConnectingModelDataBuilderImpl();
     }
 
-    private final Map<String,Either<String,ConnectionPredicate>> connections = new HashMap<>();
+    private final Map<String,Either<String,ConnectionPredicate>> connections = new LinkedHashMap<>();
 
     private ConnectingModelDataBuilderImpl(){
     }

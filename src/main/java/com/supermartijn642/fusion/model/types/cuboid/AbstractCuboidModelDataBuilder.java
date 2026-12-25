@@ -18,7 +18,7 @@ import java.util.*;
 public abstract class AbstractCuboidModelDataBuilder<T extends AbstractCuboidModelDataBuilder<T,S>, S> implements CuboidModelDataBuilder<T,S> {
 
     protected ResourceLocation parent;
-    protected final Map<String,Either<String,ModelMaterial>> materials = new HashMap<>();
+    protected final Map<String,Either<String,ModelMaterial>> materials = new LinkedHashMap<>();
     protected List<CuboidModelGeometry.Element> elements;
     protected BlockModel.GuiLight guiLight;
     protected Boolean ambientOcclusion;

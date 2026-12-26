@@ -141,6 +141,7 @@ public class BlockModelModifierReloadListener {
         this.modifiers.clear();
     }
 
+    // 'NONE' and 'MATCH_BLOCK' stay separate, as Forge uses the ambient occlusion of the first part for the entire call
     private static List<BlockModelModifierBakedModel.ConditionalModel> createConditionModels(List<ModelEntry> modelEntries, Function<Identifier,BlockStateModel> modelResolver, boolean showBreakingOverlay){
         List<BlockModelModifierBakedModel.ConditionalModel> conditionals = new ArrayList<>();
         for(ModelEntry entry : modelEntries){

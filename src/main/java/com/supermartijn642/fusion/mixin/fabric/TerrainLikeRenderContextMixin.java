@@ -4,7 +4,8 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierBakedModel;
-import com.supermartijn642.fusion.model.modifiers.block.ModelsByRandomOffset;
+import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierContext;
+import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierSubModel;
 import net.fabricmc.fabric.impl.client.indigo.renderer.render.TerrainLikeRenderContext;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.block.model.BlockStateModel;
@@ -12,7 +13,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Vector3fc;
+import org.joml.Vector3f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -27,7 +28,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class TerrainLikeRenderContextMixin {
 
     @Unique
-    private final ModelsByRandomOffset modelsByRandomOffset = new ModelsByRandomOffset();
+    private final Vector3f randomOffset = new Vector3f();
 
     private TerrainLikeRenderContextMixin(){
     }
@@ -42,21 +43,23 @@ public class TerrainLikeRenderContextMixin {
         at = @At("HEAD"),
         cancellable = true
     )
-    private void collectModelsByRandomOffset(BlockAndTintGetter level, BlockStateModel model, BlockState state, BlockPos pos, PoseStack poseStack, MultiBufferSource buffers, boolean cull, long seed, int overlay, CallbackInfo ci){
-        if(!(model instanceof BlockModelModifierBakedModel))
+    private void tessellateSubModels(BlockAndTintGetter level, BlockStateModel model, BlockState state, BlockPos pos, PoseStack poseStack, MultiBufferSource buffers, boolean cull, long seed, int overlay, CallbackInfo ci){
+        if(!(model instanceof BlockModelModifierBakedModel modifierModel))
             return;
-        this.modelsByRandomOffset.setContext(pos, state.getOffset(pos));
+        // If all models use the block's own offset, the modifier model can be rendered as is
+        BlockModelModifierSubModel[] subModels = modifierModel.getSubModels();
+        if(subModels.length == 1 && subModels[0].usesBlockOffset())
+            return;
+        BlockModelModifierContext context = BlockModelModifierContext.get();
         try{
-            ((BlockModelModifierBakedModel)model).collectByOffset(this.modelsByRandomOffset, level, pos, state);
-            this.modelsByRandomOffset.foreach(
-                entry -> {
-                    poseStack.pushPose();
-                    this.bufferModel(level, entry, state, pos, poseStack, buffers, cull, seed, overlay);
-                    poseStack.popPose();
-                }
-            );
+            context.set(modifierModel, level, pos, state);
+            for(BlockModelModifierSubModel subModel : subModels){
+                poseStack.pushPose();
+                this.bufferModel(level, subModel, state, pos, poseStack, buffers, cull, seed, overlay);
+                poseStack.popPose();
+            }
         }finally{
-            this.modelsByRandomOffset.reset();
+            context.clear();
         }
         ci.cancel();
     }
@@ -68,10 +71,10 @@ public class TerrainLikeRenderContextMixin {
             target = "Lnet/minecraft/world/level/block/state/BlockState;getOffset(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/phys/Vec3;"
         )
     )
-    private Vec3 modifyRandomOffset(Vec3 original, @Local BlockStateModel model){
-        if(model instanceof ModelsByRandomOffset.Entry entry){
-            Vector3fc offset = entry.getOffset();
-            return new Vec3(offset.x(), offset.y(), offset.z());
+    private Vec3 modifyRandomOffset(Vec3 original, @Local BlockStateModel model, @Local(argsOnly = true) BlockPos pos){
+        if(model instanceof BlockModelModifierSubModel subModel && !subModel.usesBlockOffset()){
+            subModel.getOffset(original, pos, this.randomOffset);
+            return new Vec3(this.randomOffset.x(), this.randomOffset.y(), this.randomOffset.z());
         }
         return original;
     }

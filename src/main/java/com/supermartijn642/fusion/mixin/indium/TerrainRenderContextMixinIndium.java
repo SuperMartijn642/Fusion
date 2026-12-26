@@ -3,15 +3,16 @@ package com.supermartijn642.fusion.mixin.indium;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierBakedModel;
-import com.supermartijn642.fusion.model.modifiers.block.ModelsByRandomOffset;
+import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierContext;
+import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierSubModel;
 import link.infra.indium.renderer.render.AbstractBlockRenderContext;
 import link.infra.indium.renderer.render.TerrainRenderContext;
 import me.jellysquid.mods.sodium.client.render.chunk.compile.pipeline.BlockRenderContext;
-import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
 import org.joml.Vector3fc;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -19,8 +20,6 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Created 10/07/2026 by SuperMartijn642
@@ -32,7 +31,7 @@ public abstract class TerrainRenderContextMixinIndium extends AbstractBlockRende
     private boolean didOutput;
 
     @Unique
-    private final ModelsByRandomOffset modelsByRandomOffset = new ModelsByRandomOffset();
+    private final Vector3f randomOffset = new Vector3f();
     @Unique
     private BlockRenderContext dummyRenderContext;
     @Unique
@@ -51,9 +50,8 @@ public abstract class TerrainRenderContextMixinIndium extends AbstractBlockRende
         at = @At("HEAD"),
         cancellable = true
     )
-    private void collectModelsByRandomOffset(BlockRenderContext context, CallbackInfoReturnable<Boolean> ci){
-        BakedModel model = context.model();
-        if(!(model instanceof BlockModelModifierBakedModel))
+    private void tessellateSubModels(BlockRenderContext context, CallbackInfoReturnable<Boolean> ci){
+        if(!(context.model() instanceof BlockModelModifierBakedModel modifierModel))
             return;
         BlockAndTintGetter level = context.world();
         if(this.dummyRenderContext == null || this.dummyRenderContext.world() != level)
@@ -63,23 +61,23 @@ public abstract class TerrainRenderContextMixinIndium extends AbstractBlockRende
         BlockPos pos = context.pos();
         BlockState state = context.state();
         long seed = context.seed();
-        AtomicBoolean rendered = new AtomicBoolean(false);
-        this.modelsByRandomOffset.setContext(pos, state.getOffset(this.blockInfo.blockView, pos));
+        boolean rendered = false;
+        BlockModelModifierContext modifierContext = BlockModelModifierContext.get();
         try{
-            ((BlockModelModifierBakedModel)model).collectByOffset(this.modelsByRandomOffset, this.blockInfo.blockView, pos, state);
-            this.modelsByRandomOffset.foreach(
-                entry -> {
-                    this.dummyRenderContext.update(pos, this.dummyOrigin, state, entry, seed);
-                    this.tessellateBlock(this.dummyRenderContext);
-                    if(this.didOutput)
-                        rendered.set(true);
-                }
-            );
+            modifierContext.set(modifierModel, this.blockInfo.blockView, pos, state);
+            for(BlockModelModifierSubModel subModel : modifierModel.getSubModels()){
+                if(subModel.isEmpty())
+                    continue;
+                this.dummyRenderContext.update(pos, this.dummyOrigin, state, subModel, seed);
+                this.tessellateBlock(this.dummyRenderContext);
+                if(this.didOutput)
+                    rendered = true;
+            }
         }finally{
-            this.modelsByRandomOffset.reset();
+            modifierContext.clear();
         }
-        this.didOutput = rendered.get();
-        ci.setReturnValue(rendered.get());
+        this.didOutput = rendered;
+        ci.setReturnValue(rendered);
     }
 
     @ModifyExpressionValue(
@@ -90,9 +88,9 @@ public abstract class TerrainRenderContextMixinIndium extends AbstractBlockRende
         )
     )
     private Vec3 modifyRandomOffset(Vec3 original, @Local BlockRenderContext context){
-        if(context.model() instanceof ModelsByRandomOffset.Entry entry){
-            Vector3fc offset = entry.getOffset();
-            return new Vec3(offset.x(), offset.y(), offset.z());
+        if(context.model() instanceof BlockModelModifierSubModel subModel && !subModel.usesBlockOffset()){
+            subModel.getOffset(original, context.pos(), this.randomOffset);
+            return new Vec3(this.randomOffset.x(), this.randomOffset.y(), this.randomOffset.z());
         }
         return original;
     }

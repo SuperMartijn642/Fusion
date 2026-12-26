@@ -4,7 +4,8 @@ import com.supermartijn642.fusion.api.texture.SpriteHelper;
 import com.supermartijn642.fusion.api.texture.custom.TextureInstance;
 import com.supermartijn642.fusion.api.texture.types.base.BaseTextureData;
 import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierBakedModel;
-import com.supermartijn642.fusion.model.modifiers.block.ModelsByRandomOffset;
+import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierContext;
+import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierSubModel;
 import com.supermartijn642.fusion.texture.QuadTintingHelper;
 import me.jellysquid.mods.sodium.client.render.chunk.compile.buffers.ChunkModelBuffers;
 import me.jellysquid.mods.sodium.client.render.chunk.format.ModelVertexSink;
@@ -19,7 +20,6 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.vector.Vector3d;
 import net.minecraft.util.math.vector.Vector3f;
 import net.minecraft.world.IBlockDisplayReader;
-import net.minecraftforge.client.model.data.EmptyModelData;
 import net.minecraftforge.client.model.data.IModelData;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -29,8 +29,6 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import java.util.concurrent.atomic.AtomicBoolean;
-
 /**
  * Created 02/01/2025 by SuperMartijn642
  */
@@ -38,7 +36,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class BlockRendererMixinEmbeddium {
 
     @Unique
-    private final ModelsByRandomOffset modelsByRandomOffset = new ModelsByRandomOffset();
+    private final Vector3f randomOffset = new Vector3f();
 
     private BlockRendererMixinEmbeddium(){
     }
@@ -57,21 +55,19 @@ public class BlockRendererMixinEmbeddium {
     private void renderModel(IBlockDisplayReader level, BlockState state, BlockPos pos, IBakedModel model, ChunkModelBuffers buffers, boolean cull, long seed, IModelData modelData, CallbackInfoReturnable<Boolean> ci){
         if(!(model instanceof BlockModelModifierBakedModel))
             return;
-        AtomicBoolean rendered = new AtomicBoolean(false);
-        this.modelsByRandomOffset.setContext(pos, state.getOffset(level, pos));
+        BlockModelModifierBakedModel modifierModel = (BlockModelModifierBakedModel)model;
+        boolean rendered = false;
+        BlockModelModifierContext context = BlockModelModifierContext.get();
         try{
-            ((BlockModelModifierBakedModel)model).collectByOffset(this.modelsByRandomOffset, level, pos, state, modelData);
-            this.modelsByRandomOffset.foreach(
-                entry -> {
-                    IModelData subData = entry.getModelData(level, pos, state, EmptyModelData.INSTANCE);
-                    if(this.renderModel(level, state, pos, entry, buffers, cull, seed, subData))
-                        rendered.set(true);
-                }
-            );
+            context.set(modifierModel, level, pos, state, modelData);
+            for(BlockModelModifierSubModel subModel : modifierModel.getSubModels()){
+                if(subModel.hasModel() && this.renderModel(level, state, pos, subModel, buffers, cull, seed, modelData))
+                    rendered = true;
+            }
         }finally{
-            this.modelsByRandomOffset.reset();
+            context.clear();
         }
-        ci.setReturnValue(rendered.get());
+        ci.setReturnValue(rendered);
     }
 
     @ModifyVariable(
@@ -84,11 +80,10 @@ public class BlockRendererMixinEmbeddium {
         remap = false
     )
     private Vector3d modifyRandomOffset(Vector3d original, IBlockDisplayReader level, BlockState state, BlockPos pos, IBakedModel model, ChunkModelBuffers buffers, boolean cull, long seed, IModelData modelData){
-        if(!(model instanceof ModelsByRandomOffset.Entry))
+        if(!(model instanceof BlockModelModifierSubModel) || ((BlockModelModifierSubModel)model).usesBlockOffset())
             return original;
-        ModelsByRandomOffset.Entry entry = (ModelsByRandomOffset.Entry)model;
-        Vector3f offset = entry.getOffset();
-        return new Vector3d(offset.x(), offset.y(), offset.z());
+        ((BlockModelModifierSubModel)model).getOffset(original, pos, this.randomOffset);
+        return new Vector3d(this.randomOffset.x(), this.randomOffset.y(), this.randomOffset.z());
     }
 
     @ModifyVariable(

@@ -1,3 +1,6 @@
+### Fusion 1.3.20
+- Fixed crash when other mods hold onto models from block model modifiers
+
 ### Fusion 1.3.19
 - Reduced memory used by `connecting` textures that never connect or always connect
 

@@ -1,3 +1,6 @@
+### Fusion 1.3.19
+- Reduced memory used by `connecting` textures that never connect or always connect
+
 ### Fusion 1.3.18.1
 - Fixed crash with Iris 1.12.4
 

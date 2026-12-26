@@ -2,12 +2,11 @@ package com.supermartijn642.fusion.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
-import com.llamalad7.mixinextras.sugar.Share;
-import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierBakedModel;
-import com.supermartijn642.fusion.model.modifiers.block.ModelsByRandomOffset;
+import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierContext;
+import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierSubModel;
 import net.minecraft.client.renderer.SectionBufferBuilderPack;
 import net.minecraft.client.renderer.block.BlockRenderDispatcher;
 import net.minecraft.client.renderer.block.model.BlockModelPart;
@@ -20,7 +19,9 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.client.model.data.ModelData;
+import org.joml.Vector3f;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -51,40 +52,44 @@ public class SectionCompilerMixin {
             target = "Lnet/minecraft/client/renderer/block/BlockRenderDispatcher;getBlockModel(Lnet/minecraft/world/level/block/state/BlockState;)Lnet/minecraft/client/renderer/block/model/BlockStateModel;"
         )
     )
-    private BlockStateModel collectModelsByOffset(BlockStateModel model,
-                                                  @Share("modelsByRandomOffset") LocalRef<ModelsByRandomOffset> sharedModels,
-                                                  @Local BlockState blockState, @Local(ordinal = 2) BlockPos pos, @Local RenderSectionRegion renderRegion, @Local PoseStack poseStack, @Local List<BlockModelPart> parts, @Local RandomSource randomSource, @Local(ordinal = 0) Map<BlockPos,ModelData> modelDataMap, @Local(ordinal = 1) Map<ChunkSectionLayer,BufferBuilder> bufferStore, @Local SectionBufferBuilderPack bufferCreator){
-        if(!(model instanceof BlockModelModifierBakedModel))
+    private BlockStateModel tesselateSubModels(BlockStateModel model,
+                                               @Local BlockState blockState, @Local(ordinal = 2) BlockPos pos, @Local RenderSectionRegion renderRegion, @Local PoseStack poseStack, @Local List<BlockModelPart> parts, @Local RandomSource randomSource, @Local(ordinal = 0) Map<BlockPos,ModelData> modelDataMap, @Local(ordinal = 1) Map<ChunkSectionLayer,BufferBuilder> bufferStore, @Local SectionBufferBuilderPack bufferCreator){
+        if(!(model instanceof BlockModelModifierBakedModel modifierModel))
             return model;
-        ModelsByRandomOffset modelsByRandomOffset = sharedModels.get();
-        if(modelsByRandomOffset == null)
-            sharedModels.set(modelsByRandomOffset = new ModelsByRandomOffset());
+        // If all models use the block's own offset, the modifier model can be rendered as is
+        BlockModelModifierSubModel[] subModels = modifierModel.getSubModels();
+        if(subModels.length == 1 && subModels[0].usesBlockOffset())
+            return model;
         poseStack.pushPose();
         poseStack.translate(SectionPos.sectionRelative(pos.getX()), SectionPos.sectionRelative(pos.getY()), SectionPos.sectionRelative(pos.getZ()));
         ModelData entityData = modelDataMap.get(pos);
         long seed = blockState.getSeed(pos);
-        modelsByRandomOffset.setContext(pos, blockState.getOffset(pos));
+        BlockModelModifierContext context = BlockModelModifierContext.get();
         try{
-            ((BlockModelModifierBakedModel)model).collectByOffset(modelsByRandomOffset, renderRegion, pos, blockState);
-            modelsByRandomOffset.foreach(
-                entry -> {
-                    ModelsByRandomOffset.RANDOM_OFFSET_OVERWRITE.set(entry.getOffset());
-                    poseStack.pushPose();
-                    ModelData modelData = entry.getModelData(renderRegion, pos, blockState, entityData);
-                    randomSource.setSeed(seed);
-                    for(ChunkSectionLayer renderType : entry.getRenderTypes(blockState, randomSource, modelData)){
-                        BufferBuilder buffer = this.getOrBeginLayer(bufferStore, bufferCreator, renderType);
-                        randomSource.setSeed(seed);
-                        entry.collectParts(randomSource, parts, modelData, renderType);
-                        this.blockRenderer.renderBatched(blockState, pos, renderRegion, poseStack, buffer, true, parts);
-                        parts.clear();
-                    }
-                    poseStack.popPose();
+            context.set(modifierModel, renderRegion, pos, blockState, entityData);
+            ModelData modelData = context.getModelData(modifierModel);
+            for(BlockModelModifierSubModel subModel : subModels){
+                if(!subModel.usesBlockOffset()){
+                    // The block's own offset is only used when matching the block, so there's no need to calculate it
+                    Vector3f offset = context.getRandomOffset();
+                    subModel.getOffset(Vec3.ZERO, pos, offset);
+                    BlockModelModifierBakedModel.RANDOM_OFFSET_OVERWRITE.set(offset);
                 }
-            );
+                poseStack.pushPose();
+                randomSource.setSeed(seed);
+                for(ChunkSectionLayer renderType : subModel.getRenderTypes(blockState, randomSource, modelData)){
+                    BufferBuilder buffer = this.getOrBeginLayer(bufferStore, bufferCreator, renderType);
+                    randomSource.setSeed(seed);
+                    subModel.collectParts(randomSource, parts, modelData, renderType);
+                    this.blockRenderer.renderBatched(blockState, pos, renderRegion, poseStack, buffer, true, parts);
+                    parts.clear();
+                }
+                poseStack.popPose();
+                BlockModelModifierBakedModel.RANDOM_OFFSET_OVERWRITE.remove();
+            }
         }finally{
-            modelsByRandomOffset.reset();
-            ModelsByRandomOffset.RANDOM_OFFSET_OVERWRITE.remove();
+            context.clear();
+            BlockModelModifierBakedModel.RANDOM_OFFSET_OVERWRITE.remove();
             parts.clear();
             poseStack.popPose();
         }

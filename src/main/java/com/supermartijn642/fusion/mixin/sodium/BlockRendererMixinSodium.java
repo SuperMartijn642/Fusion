@@ -6,7 +6,8 @@ import com.supermartijn642.fusion.api.texture.SpriteHelper;
 import com.supermartijn642.fusion.api.texture.custom.TextureInstance;
 import com.supermartijn642.fusion.api.texture.types.base.BaseTextureData;
 import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierBakedModel;
-import com.supermartijn642.fusion.model.modifiers.block.ModelsByRandomOffset;
+import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierContext;
+import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierSubModel;
 import com.supermartijn642.fusion.texture.QuadTintingHelper;
 import me.jellysquid.mods.sodium.client.model.color.ColorProvider;
 import me.jellysquid.mods.sodium.client.model.quad.BakedQuadView;
@@ -16,10 +17,10 @@ import me.jellysquid.mods.sodium.client.render.chunk.compile.pipeline.BlockRende
 import me.jellysquid.mods.sodium.client.world.WorldSlice;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
 import org.joml.Vector3fc;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -43,7 +44,7 @@ public class BlockRendererMixinSodium {
     private int[] quadColors;
 
     @Unique
-    private final ModelsByRandomOffset modelsByRandomOffset = new ModelsByRandomOffset();
+    private final Vector3f randomOffset = new Vector3f();
     @Unique
     private BlockRenderContext dummyRenderContext;
     @Unique
@@ -63,8 +64,7 @@ public class BlockRendererMixinSodium {
         cancellable = true
     )
     private void renderModel(BlockRenderContext context, ChunkBuildBuffers buffers, CallbackInfo ci){
-        BakedModel model = context.model();
-        if(!(model instanceof BlockModelModifierBakedModel))
+        if(!(context.model() instanceof BlockModelModifierBakedModel modifierModel))
             return;
         WorldSlice level = context.world();
         if(this.dummyRenderContext == null || this.dummyRenderContext.world() != level)
@@ -74,17 +74,17 @@ public class BlockRendererMixinSodium {
         BlockPos pos = context.pos();
         BlockState state = context.state();
         long seed = context.seed();
-        this.modelsByRandomOffset.setContext(pos, state.getOffset(level, pos));
+        BlockModelModifierContext modifierContext = BlockModelModifierContext.get();
         try{
-            ((BlockModelModifierBakedModel)model).collectByOffset(this.modelsByRandomOffset, level, pos, state);
-            this.modelsByRandomOffset.foreach(
-                entry -> {
-                    this.dummyRenderContext.update(pos, this.dummyOrigin, state, entry, seed);
-                    this.renderModel(this.dummyRenderContext, buffers);
-                }
-            );
+            modifierContext.set(modifierModel, level, pos, state);
+            for(BlockModelModifierSubModel subModel : modifierModel.getSubModels()){
+                if(subModel.isEmpty())
+                    continue;
+                this.dummyRenderContext.update(pos, this.dummyOrigin, state, subModel, seed);
+                this.renderModel(this.dummyRenderContext, buffers);
+            }
         }finally{
-            this.modelsByRandomOffset.reset();
+            modifierContext.clear();
         }
         ci.cancel();
     }
@@ -97,7 +97,7 @@ public class BlockRendererMixinSodium {
         )
     )
     private boolean bypassOffsetCalculation(boolean original, @Local BlockRenderContext context){
-        if(context.model() instanceof ModelsByRandomOffset.Entry)
+        if(context.model() instanceof BlockModelModifierSubModel subModel && !subModel.usesBlockOffset())
             return false;
         return original;
     }
@@ -110,10 +110,11 @@ public class BlockRendererMixinSodium {
         )
     )
     private Vec3 modifyRandomOffset(Vec3 original, @Local BlockRenderContext context){
-        if(!(context.model() instanceof ModelsByRandomOffset.Entry entry))
-            return original;
-        Vector3fc offset = entry.getOffset();
-        return new Vec3(offset.x(), offset.y(), offset.z());
+        if(context.model() instanceof BlockModelModifierSubModel subModel && !subModel.usesBlockOffset()){
+            subModel.getOffset(original, context.pos(), this.randomOffset);
+            return new Vec3(this.randomOffset.x(), this.randomOffset.y(), this.randomOffset.z());
+        }
+        return original;
     }
 
     @Inject(

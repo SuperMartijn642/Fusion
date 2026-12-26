@@ -3,7 +3,8 @@ package com.supermartijn642.fusion.mixin.fabric;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Vector3f;
 import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierBakedModel;
-import com.supermartijn642.fusion.model.modifiers.block.ModelsByRandomOffset;
+import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierContext;
+import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierSubModel;
 import net.fabricmc.fabric.impl.client.indigo.renderer.render.BlockRenderInfo;
 import net.fabricmc.fabric.impl.client.indigo.renderer.render.TerrainRenderContext;
 import net.minecraft.client.resources.model.BakedModel;
@@ -29,7 +30,7 @@ public abstract class TerrainRenderContextMixin {
     private BlockRenderInfo blockInfo;
 
     @Unique
-    private final ModelsByRandomOffset modelsByRandomOffset = new ModelsByRandomOffset();
+    private final Vector3f randomOffset = new Vector3f();
 
     private TerrainRenderContextMixin(){
     }
@@ -44,27 +45,28 @@ public abstract class TerrainRenderContextMixin {
         at = @At("HEAD"),
         cancellable = true
     )
-    private void collectModelsByRandomOffset(BlockState state, BlockPos pos, BakedModel model, PoseStack poseStack, CallbackInfoReturnable<Boolean> ci){
-        if(!(model instanceof BlockModelModifierBakedModel))
+    private void tessellateSubModels(BlockState state, BlockPos pos, BakedModel model, PoseStack poseStack, CallbackInfoReturnable<Boolean> ci){
+        if(!(model instanceof BlockModelModifierBakedModel modifierModel))
             return;
-        // Undo normal offset
-        Vec3 defaultOffset = state.getOffset(this.blockInfo.blockView, pos);
-        poseStack.translate(-defaultOffset.x, -defaultOffset.y, -defaultOffset.z);
-        // Render models with new offset
-        this.modelsByRandomOffset.setContext(pos, state.getOffset(this.blockInfo.blockView, pos));
+        // The block's own offset has already been applied to the pose stack
+        Vec3 blockOffset = state.getOffset(this.blockInfo.blockView, pos);
+        BlockModelModifierContext context = BlockModelModifierContext.get();
         try{
-            ((BlockModelModifierBakedModel)model).collectByOffset(this.modelsByRandomOffset, this.blockInfo.blockView, pos, state);
-            this.modelsByRandomOffset.foreach(
-                entry -> {
-                    poseStack.pushPose();
-                    Vector3f offset = entry.getOffset();
-                    poseStack.translate(offset.x(), offset.y(), offset.z());
-                    this.tessellateBlock(state, pos, entry, poseStack);
-                    poseStack.popPose();
+            context.set(modifierModel, this.blockInfo.blockView, pos, state);
+            for(BlockModelModifierSubModel subModel : modifierModel.getSubModels()){
+                if(subModel.isEmpty())
+                    continue;
+                poseStack.pushPose();
+                if(!subModel.usesBlockOffset()){
+                    // Replace the block's own offset with the sub-model's offset
+                    subModel.getOffset(blockOffset, pos, this.randomOffset);
+                    poseStack.translate(this.randomOffset.x() - blockOffset.x, this.randomOffset.y() - blockOffset.y, this.randomOffset.z() - blockOffset.z);
                 }
-            );
+                this.tessellateBlock(state, pos, subModel, poseStack);
+                poseStack.popPose();
+            }
         }finally{
-            this.modelsByRandomOffset.reset();
+            context.clear();
         }
         ci.setReturnValue(false);
     }

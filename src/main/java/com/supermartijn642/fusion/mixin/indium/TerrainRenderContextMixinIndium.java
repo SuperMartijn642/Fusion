@@ -2,7 +2,8 @@ package com.supermartijn642.fusion.mixin.indium;
 
 import com.mojang.math.Vector3f;
 import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierBakedModel;
-import com.supermartijn642.fusion.model.modifiers.block.ModelsByRandomOffset;
+import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierContext;
+import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierSubModel;
 import link.infra.indium.renderer.render.TerrainBlockRenderInfo;
 import link.infra.indium.renderer.render.TerrainRenderContext;
 import net.minecraft.client.resources.model.BakedModel;
@@ -30,7 +31,7 @@ public abstract class TerrainRenderContextMixinIndium {
     private Vec3 modelOffset;
 
     @Unique
-    private final ModelsByRandomOffset modelsByRandomOffset = new ModelsByRandomOffset();
+    private final Vector3f randomOffset = new Vector3f();
 
     private TerrainRenderContextMixinIndium(){
     }
@@ -45,20 +46,25 @@ public abstract class TerrainRenderContextMixinIndium {
         at = @At("HEAD"),
         cancellable = true
     )
-    private void collectModelsByRandomOffset(BlockState state, BlockPos pos, BlockPos origin, BakedModel model, Vec3 modelOffset, CallbackInfoReturnable<Boolean> ci){
-        if(!(model instanceof BlockModelModifierBakedModel))
+    private void tessellateSubModels(BlockState state, BlockPos pos, BlockPos origin, BakedModel model, Vec3 modelOffset, CallbackInfoReturnable<Boolean> ci){
+        if(!(model instanceof BlockModelModifierBakedModel modifierModel))
             return;
-        this.modelsByRandomOffset.setContext(pos, state.getOffset(this.blockInfo.blockView, pos));
+        BlockModelModifierContext context = BlockModelModifierContext.get();
         try{
-            ((BlockModelModifierBakedModel)model).collectByOffset(this.modelsByRandomOffset, this.blockInfo.blockView, pos, state);
-            this.modelsByRandomOffset.foreach(
-                entry -> {
-                    Vector3f offset = entry.getOffset();
-                    this.tessellateBlock(state, pos, origin, entry, new Vec3(offset.x(), offset.y(), offset.z()));
+            context.set(modifierModel, this.blockInfo.blockView, pos, state);
+            for(BlockModelModifierSubModel subModel : modifierModel.getSubModels()){
+                if(subModel.isEmpty())
+                    continue;
+                Vec3 offset = modelOffset;
+                if(!subModel.usesBlockOffset()){
+                    // The block's own offset is only used when matching the block, so there's no need to pass it
+                    subModel.getOffset(Vec3.ZERO, pos, this.randomOffset);
+                    offset = new Vec3(this.randomOffset.x(), this.randomOffset.y(), this.randomOffset.z());
                 }
-            );
+                this.tessellateBlock(state, pos, origin, subModel, offset);
+            }
         }finally{
-            this.modelsByRandomOffset.reset();
+            context.clear();
         }
         ci.setReturnValue(true);
     }

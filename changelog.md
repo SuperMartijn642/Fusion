@@ -1,3 +1,6 @@
+### Fusion 1.3.19
+- Reduced memory used by `connecting` textures that never connect or always connect
+
 ### Fusion 1.3.18.1
 - Fixed Domum Ornamentum items being invisible when their materials use Fusion models or block model modifiers
 

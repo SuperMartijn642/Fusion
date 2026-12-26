@@ -7,7 +7,8 @@ import com.supermartijn642.fusion.FusionClient;
 import com.supermartijn642.fusion.api.util.Pair;
 import com.supermartijn642.fusion.extensions.BlockBreakingStateExtension;
 import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierBakedModel;
-import com.supermartijn642.fusion.model.modifiers.block.ModelsByRandomOffset;
+import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierContext;
+import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierSubModel;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
@@ -17,6 +18,8 @@ import net.minecraft.client.renderer.state.level.BlockBreakingRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
 import org.joml.Vector3fc;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
@@ -37,8 +40,6 @@ public class LevelExtractorMixin {
     private @Nullable ClientLevel level;
 
     @Unique
-    private final ModelsByRandomOffset modelsByRandomOffset = new ModelsByRandomOffset();
-    @Unique
     private final RandomSource randomSource = RandomSource.create();
 
     private LevelExtractorMixin(){
@@ -54,7 +55,7 @@ public class LevelExtractorMixin {
     private BlockBreakingRenderState extractBlockDestroyAnimation(BlockBreakingRenderState breakingState, @Share("parts") LocalRef<List<BlockStateModelPart>> dummyPartsList){
         BlockState blockState = breakingState.blockState();
         BlockStateModel model = Minecraft.getInstance().getModelManager().getBlockStateModelSet().get(blockState);
-        if(!(model instanceof BlockModelModifierBakedModel))
+        if(!(model instanceof BlockModelModifierBakedModel modifierModel))
             return breakingState;
         BlockPos pos = breakingState.blockPos();
         List<Pair<Vector3fc,List<BlockStateModelPart>>> parts = new ArrayList<>();
@@ -63,22 +64,24 @@ public class LevelExtractorMixin {
         if(partsList == null)
             dummyPartsList.set(partsList = new ArrayList<>());
         long seed = blockState.getSeed(pos);
-        this.modelsByRandomOffset.setContext(pos, blockState.getOffset(pos));
+        Vec3 blockOffset = blockState.getOffset(pos);
+        BlockModelModifierContext context = BlockModelModifierContext.get();
         try{
-            ((BlockModelModifierBakedModel)model).collectByOffset(this.modelsByRandomOffset, this.level, pos, blockState);
-            List<BlockStateModelPart> finalPartsList = partsList;
-            this.modelsByRandomOffset.foreach(
-                entry -> {
-                    this.randomSource.setSeed(seed);
-                    entry.collectParts(this.level, pos, blockState, this.randomSource, finalPartsList);
-                    parts.add(Pair.of(entry.getOffset(), List.copyOf(finalPartsList)));
-                    finalPartsList.clear();
-                }
-            );
+            context.set(modifierModel, this.level, pos, blockState);
+            for(BlockModelModifierSubModel subModel : modifierModel.getSubModels()){
+                this.randomSource.setSeed(seed);
+                subModel.collectParts(this.level, pos, blockState, this.randomSource, partsList);
+                if(partsList.isEmpty())
+                    continue;
+                Vector3f offset = new Vector3f();
+                subModel.getOffset(blockOffset, pos, offset);
+                parts.add(Pair.of(offset, List.copyOf(partsList)));
+                partsList.clear();
+            }
         }finally{
-            this.modelsByRandomOffset.reset();
+            context.clear();
+            FusionClient.IS_RENDERING_BREAKING_OVERLAY.remove();
         }
-        FusionClient.IS_RENDERING_BREAKING_OVERLAY.remove();
         //noinspection DataFlowIssue
         ((BlockBreakingStateExtension)(Object)breakingState).setFusionParts(parts);
         return breakingState;

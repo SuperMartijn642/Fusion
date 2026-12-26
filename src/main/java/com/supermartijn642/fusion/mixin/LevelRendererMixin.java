@@ -4,7 +4,7 @@ import com.llamalad7.mixinextras.sugar.Local;
 import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.supermartijn642.fusion.FusionClient;
-import com.supermartijn642.fusion.model.modifiers.block.ModelsByRandomOffset;
+import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierBakedModel;
 import com.supermartijn642.fusion.util.Triple;
 import net.fabricmc.fabric.api.client.renderer.v1.mesh.Mesh;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -44,8 +44,8 @@ public class LevelRendererMixin {
         )
     )
     private void submitBlockDestroyAnimation(PoseStack poseStack, SubmitNodeCollector output, LevelRenderState levelState, CallbackInfo ci, @Local BlockBreakingRenderState breakingState, @Local LocalRef<BlockStateModel> model) {
-        List<Triple<Vector3fc,Mesh,Boolean>> meshes = breakingState.getData(ModelsByRandomOffset.BREAKING_STATE_MESHES);
-        if(meshes == null || meshes.isEmpty())
+        List<Triple<Vector3fc,Mesh,Boolean>> meshes = breakingState.getData(BlockModelModifierBakedModel.BREAKING_STATE_MESHES);
+        if(meshes == null)
             return;
         // Undo normal offset
         Vec3 normalOffset = breakingState.blockState().getOffset(breakingState.blockPos());

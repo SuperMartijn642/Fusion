@@ -7,7 +7,8 @@ import com.supermartijn642.fusion.api.texture.SpriteHelper;
 import com.supermartijn642.fusion.api.texture.custom.TextureInstance;
 import com.supermartijn642.fusion.api.texture.types.base.BaseTextureData;
 import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierBakedModel;
-import com.supermartijn642.fusion.model.modifiers.block.ModelsByRandomOffset;
+import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierContext;
+import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierSubModel;
 import com.supermartijn642.fusion.texture.QuadTintingHelper;
 import com.supermartijn642.fusion.util.TextureAtlases;
 import net.fabricmc.fabric.api.client.renderer.v1.mesh.MutableQuadView;
@@ -20,7 +21,7 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Vector3fc;
+import org.joml.Vector3f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -43,7 +44,7 @@ public class AltModelBlockRendererImplMixin {
     private BlockState blockState;
 
     @Unique
-    private final ModelsByRandomOffset modelsByRandomOffset = new ModelsByRandomOffset();
+    private final Vector3f randomOffset = new Vector3f();
 
     @Shadow
     private void tesselateBlock(QuadEmitter output, float x, float y, float z, BlockAndTintGetter level, BlockPos pos, BlockState state, BlockStateModel model, long seed){
@@ -55,17 +56,20 @@ public class AltModelBlockRendererImplMixin {
         at = @At("HEAD"),
         cancellable = true
     )
-    private void collectModelsByOffset(QuadEmitter output, float x, float y, float z, BlockAndTintGetter level, BlockPos pos, BlockState state, BlockStateModel model, long seed, CallbackInfo ci){
-        if(!(model instanceof BlockModelModifierBakedModel))
+    private void tesselateSubModels(QuadEmitter output, float x, float y, float z, BlockAndTintGetter level, BlockPos pos, BlockState state, BlockStateModel model, long seed, CallbackInfo ci){
+        if(!(model instanceof BlockModelModifierBakedModel modifierModel))
             return;
-        this.modelsByRandomOffset.setContext(pos, state.getOffset(pos));
+        // If all models use the block's own offset, the modifier model can be rendered as is
+        BlockModelModifierSubModel[] subModels = modifierModel.getSubModels();
+        if(subModels.length == 1 && subModels[0].usesBlockOffset())
+            return;
+        BlockModelModifierContext context = BlockModelModifierContext.get();
         try{
-            ((BlockModelModifierBakedModel)model).collectByOffset(this.modelsByRandomOffset, level, pos, state);
-            this.modelsByRandomOffset.foreach(
-                entry -> this.tesselateBlock(output, x, y, z, level, pos, state, entry, seed)
-            );
+            context.set(modifierModel, level, pos, state);
+            for(BlockModelModifierSubModel subModel : subModels)
+                this.tesselateBlock(output, x, y, z, level, pos, state, subModel, seed);
         }finally{
-            this.modelsByRandomOffset.reset();
+            context.clear();
         }
         ci.cancel();
     }
@@ -77,10 +81,10 @@ public class AltModelBlockRendererImplMixin {
             target = "Lnet/minecraft/world/level/block/state/BlockState;getOffset(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/phys/Vec3;"
         )
     )
-    private Vec3 modifyRandomOffset(Vec3 original, @Local BlockStateModel model){
-        if(model instanceof ModelsByRandomOffset.Entry entry){
-            Vector3fc offset = entry.getOffset();
-            return new Vec3(offset.x(), offset.y(), offset.z());
+    private Vec3 modifyRandomOffset(Vec3 original, @Local BlockStateModel model, @Local(argsOnly = true) BlockPos pos){
+        if(model instanceof BlockModelModifierSubModel subModel && !subModel.usesBlockOffset()){
+            subModel.getOffset(original, pos, this.randomOffset);
+            return new Vec3(this.randomOffset.x(), this.randomOffset.y(), this.randomOffset.z());
         }
         return original;
     }

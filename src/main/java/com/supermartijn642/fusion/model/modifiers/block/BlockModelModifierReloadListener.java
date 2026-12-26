@@ -104,6 +104,7 @@ public class BlockModelModifierReloadListener {
             List<BlockModelModifierBakedModel.ConditionalModel> defaultModelOverrides = createConditionModels(
                 modifiers.stream().flatMap(p -> p.defaultModelOverrides.stream()).toList(),
                 modelResolver,
+                target,
                 false
             );
 
@@ -114,6 +115,7 @@ public class BlockModelModifierReloadListener {
                     List<BlockModelModifierBakedModel.ConditionalModel> resolvedConditionals = createConditionModels(
                         conditionals,
                         modelResolver,
+                        target,
                         modifier.showBreakingOverlay != Boolean.FALSE
                     );
                     if(!resolvedConditionals.isEmpty())
@@ -139,16 +141,20 @@ public class BlockModelModifierReloadListener {
         this.modifiers.clear();
     }
 
-    private static List<BlockModelModifierBakedModel.ConditionalModel> createConditionModels(List<ModelEntry> modelEntries, Function<Identifier,BlockStateModel> modelResolver, boolean showBreakingOverlay){
+    private static List<BlockModelModifierBakedModel.ConditionalModel> createConditionModels(List<ModelEntry> modelEntries, Function<Identifier,BlockStateModel> modelResolver, BlockState target, boolean showBreakingOverlay){
         List<BlockModelModifierBakedModel.ConditionalModel> conditionals = new ArrayList<>();
         for(ModelEntry entry : modelEntries){
             if(entry.conditions != null && entry.conditions.alwaysFalse()) // Skip models for which the condition is always false
                 continue;
+            // If the block has no offset itself, matching the block is the same as having no offset
+            RandomOffsetFunction randomOffset = entry.randomOffset;
+            if(randomOffset == RandomOffsetFunction.NONE && !target.hasOffsetFunction())
+                randomOffset = RandomOffsetFunction.MATCH_BLOCK;
             conditionals.add(new BlockModelModifierBakedModel.ConditionalModel(
                 modelResolver.apply(entry.model),
                 entry.conditions,
                 entry.showBreakingOverlay == null ? showBreakingOverlay : entry.showBreakingOverlay,
-                entry.randomOffset
+                randomOffset
             ));
             if(entry.conditions == null || entry.conditions.alwaysTrue()) // If the condition is always true, any later entries will never be reached
                 break;

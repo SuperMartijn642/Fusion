@@ -4,7 +4,8 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierBakedModel;
-import com.supermartijn642.fusion.model.modifiers.block.ModelsByRandomOffset;
+import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierContext;
+import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierSubModel;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.block.BlockRenderDispatcher;
@@ -19,7 +20,9 @@ import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.SingleThreadedRandomSource;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.RenderTypeHelper;
+import org.joml.Vector3f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -34,7 +37,7 @@ import java.util.List;
 public class BlockFeatureRendererMixin {
 
     @Unique
-    private final ModelsByRandomOffset modelsByRandomOffset = new ModelsByRandomOffset();
+    private final Vector3f randomOffset = new Vector3f();
 
     private BlockFeatureRendererMixin(){
     }
@@ -46,8 +49,8 @@ public class BlockFeatureRendererMixin {
             target = "Lnet/minecraft/client/renderer/block/BlockRenderDispatcher;getBlockModel(Lnet/minecraft/world/level/block/state/BlockState;)Lnet/minecraft/client/renderer/block/model/BlockStateModel;"
         )
     )
-    private BlockStateModel collectModelsByOffset(BlockStateModel model, @Local SubmitNodeStorage.MovingBlockSubmit submit, @Local BlockRenderDispatcher blockRenderer, @Local MultiBufferSource.BufferSource buffers){
-        if(!(model instanceof BlockModelModifierBakedModel))
+    private BlockStateModel tesselateSubModels(BlockStateModel model, @Local SubmitNodeStorage.MovingBlockSubmit submit, @Local BlockRenderDispatcher blockRenderer, @Local MultiBufferSource.BufferSource buffers){
+        if(!(model instanceof BlockModelModifierBakedModel modifierModel))
             return model;
         MovingBlockRenderState blockRenderState = submit.movingBlockRenderState();
         BlockState blockState = blockRenderState.blockState;
@@ -60,23 +63,27 @@ public class BlockFeatureRendererMixin {
         long seed = blockState.getSeed(pos);
         // Submit models
         List<BlockModelPart> parts = new ArrayList<>();
-        this.modelsByRandomOffset.setContext(pos, blockState.getOffset(pos));
+        BlockModelModifierContext context = BlockModelModifierContext.get();
         try{
-            ((BlockModelModifierBakedModel)model).collectByOffset(this.modelsByRandomOffset, level, pos, blockState);
-            this.modelsByRandomOffset.foreach(
-                entry -> {
-                    ModelsByRandomOffset.RANDOM_OFFSET_OVERWRITE.set(entry.getOffset());
-                    poseStack.pushPose();
-                    randomSource.setSeed(seed);
-                    entry.collectParts(level, pos, blockState, randomSource, parts);
-                    blockRenderer.getModelRenderer().tesselateBlock(blockRenderState, parts, blockState, pos, poseStack, r -> buffers.getBuffer(RenderTypeHelper.getMovingBlockRenderType(r)), false, OverlayTexture.NO_OVERLAY);
-                    poseStack.popPose();
-                    parts.clear();
+            context.set(modifierModel, level, pos, blockState);
+            for(BlockModelModifierSubModel subModel : modifierModel.getSubModels()){
+                randomSource.setSeed(seed);
+                subModel.collectParts(level, pos, blockState, randomSource, parts);
+                if(parts.isEmpty())
+                    continue;
+                if(!subModel.usesBlockOffset()){
+                    subModel.getOffset(Vec3.ZERO, pos, this.randomOffset);
+                    BlockModelModifierBakedModel.RANDOM_OFFSET_OVERWRITE.set(this.randomOffset);
                 }
-            );
+                poseStack.pushPose();
+                blockRenderer.getModelRenderer().tesselateBlock(blockRenderState, parts, blockState, pos, poseStack, r -> buffers.getBuffer(RenderTypeHelper.getMovingBlockRenderType(r)), false, OverlayTexture.NO_OVERLAY);
+                poseStack.popPose();
+                parts.clear();
+                BlockModelModifierBakedModel.RANDOM_OFFSET_OVERWRITE.remove();
+            }
         }finally{
-            this.modelsByRandomOffset.reset();
-            ModelsByRandomOffset.RANDOM_OFFSET_OVERWRITE.remove();
+            context.clear();
+            BlockModelModifierBakedModel.RANDOM_OFFSET_OVERWRITE.remove();
         }
         return blockRenderer.getBlockModel(Blocks.AIR.defaultBlockState());
     }

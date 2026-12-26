@@ -6,7 +6,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.supermartijn642.fusion.api.texture.SpriteHelper;
 import com.supermartijn642.fusion.api.texture.custom.TextureInstance;
 import com.supermartijn642.fusion.api.texture.types.base.BaseTextureData;
-import com.supermartijn642.fusion.model.modifiers.block.ModelsByRandomOffset;
+import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierBakedModel;
 import com.supermartijn642.fusion.texture.QuadTintingHelper;
 import net.minecraft.client.renderer.block.ModelBlockRenderer;
 import net.minecraft.client.renderer.block.model.BakedQuad;
@@ -34,7 +34,7 @@ public class ModelBlockRendererMixin {
         )
     )
     private Vec3 modifyRandomOffset(Vec3 original){
-        Vector3fc offset = ModelsByRandomOffset.RANDOM_OFFSET_OVERWRITE.get();
+        Vector3fc offset = BlockModelModifierBakedModel.RANDOM_OFFSET_OVERWRITE.get();
         if(offset != null)
             return new Vec3(offset.x(), offset.y(), offset.z());
         return original;

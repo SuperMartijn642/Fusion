@@ -5,7 +5,8 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.supermartijn642.fusion.FusionClient;
 import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierBakedModel;
-import com.supermartijn642.fusion.model.modifiers.block.ModelsByRandomOffset;
+import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierContext;
+import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierSubModel;
 import net.minecraft.client.renderer.block.BlockRenderDispatcher;
 import net.minecraft.client.renderer.block.ModelBlockRenderer;
 import net.minecraft.client.renderer.block.model.BlockModelPart;
@@ -15,6 +16,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -42,7 +45,7 @@ public class BlockRenderDispatcherMixin {
     private List<BlockModelPart> singleThreadPartList;
 
     @Unique
-    private final ModelsByRandomOffset modelsByRandomOffset = new ModelsByRandomOffset();
+    private final Vector3f randomOffset = new Vector3f();
 
     private BlockRenderDispatcherMixin(){
     }
@@ -56,27 +59,33 @@ public class BlockRenderDispatcherMixin {
         ),
         cancellable = true
     )
-    private void collectModelsByOffset(BlockState blockState, BlockPos pos, BlockAndTintGetter level, PoseStack poseStack, VertexConsumer buffer, CallbackInfo ci, @Local BlockStateModel model) {
-        if(!(model instanceof BlockModelModifierBakedModel))
+    private void tesselateSubModels(BlockState blockState, BlockPos pos, BlockAndTintGetter level, PoseStack poseStack, VertexConsumer buffer, CallbackInfo ci, @Local BlockStateModel model){
+        if(!(model instanceof BlockModelModifierBakedModel modifierModel))
             return;
         long seed = blockState.getSeed(pos);
-        this.modelsByRandomOffset.setContext(pos, blockState.getOffset(pos));
+        BlockModelModifierContext context = BlockModelModifierContext.get();
         try{
-            ((BlockModelModifierBakedModel)model).collectByOffset(this.modelsByRandomOffset, level, pos, blockState);
-            this.modelsByRandomOffset.foreach(
-                entry -> {
-                    ModelsByRandomOffset.RANDOM_OFFSET_OVERWRITE.set(entry.getOffset());
-                    poseStack.pushPose();
-                    this.singleThreadRandom.setSeed(seed);
-                    this.singleThreadPartList.clear();
-                    entry.collectParts(level, pos, blockState, this.singleThreadRandom, this.singleThreadPartList);
-                    this.modelRenderer.tesselateBlock(level, this.singleThreadPartList, blockState, pos, poseStack, type -> buffer, true, OverlayTexture.NO_OVERLAY);
-                    poseStack.popPose();
+            context.set(modifierModel, level, pos, blockState);
+            for(BlockModelModifierSubModel subModel : modifierModel.getSubModels()){
+                this.singleThreadRandom.setSeed(seed);
+                this.singleThreadPartList.clear();
+                subModel.collectParts(level, pos, blockState, this.singleThreadRandom, this.singleThreadPartList);
+                if(this.singleThreadPartList.isEmpty())
+                    continue;
+                if(!subModel.usesBlockOffset()){
+                    subModel.getOffset(Vec3.ZERO, pos, this.randomOffset);
+                    BlockModelModifierBakedModel.RANDOM_OFFSET_OVERWRITE.set(this.randomOffset);
                 }
-            );
+                poseStack.pushPose();
+                this.modelRenderer.tesselateBlock(level, this.singleThreadPartList, blockState, pos, poseStack, type -> buffer, true, OverlayTexture.NO_OVERLAY);
+                poseStack.popPose();
+                BlockModelModifierBakedModel.RANDOM_OFFSET_OVERWRITE.remove();
+            }
         }finally{
-            this.modelsByRandomOffset.reset();
-            ModelsByRandomOffset.RANDOM_OFFSET_OVERWRITE.remove();
+            context.clear();
+            BlockModelModifierBakedModel.RANDOM_OFFSET_OVERWRITE.remove();
+            // The injector at the tail isn't reached after cancelling
+            FusionClient.IS_RENDERING_BREAKING_OVERLAY.remove();
         }
         ci.cancel();
     }

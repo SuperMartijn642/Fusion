@@ -6,7 +6,8 @@ import com.supermartijn642.fusion.api.texture.SpriteHelper;
 import com.supermartijn642.fusion.api.texture.custom.TextureInstance;
 import com.supermartijn642.fusion.api.texture.types.base.BaseTextureData;
 import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierBakedModel;
-import com.supermartijn642.fusion.model.modifiers.block.ModelsByRandomOffset;
+import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierContext;
+import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierSubModel;
 import com.supermartijn642.fusion.texture.QuadTintingHelper;
 import com.supermartijn642.fusion.util.TextureAtlases;
 import net.caffeinemc.mods.sodium.api.util.ColorMixer;
@@ -19,8 +20,8 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
-import org.joml.Vector3fc;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -44,7 +45,7 @@ public abstract class BlockRendererMixin extends AbstractBlockRenderContext {
     private Vector3f posOffset;
 
     @Unique
-    private final ModelsByRandomOffset modelsByRandomOffset = new ModelsByRandomOffset();
+    private final Vector3f randomOffset = new Vector3f();
 
     private BlockRendererMixin(){
     }
@@ -60,16 +61,18 @@ public abstract class BlockRendererMixin extends AbstractBlockRenderContext {
         cancellable = true
     )
     private void renderModel(BakedModel model, BlockState state, BlockPos pos, BlockPos origin, CallbackInfo ci){
-        if(!(model instanceof BlockModelModifierBakedModel))
+        if(!(model instanceof BlockModelModifierBakedModel modifierModel))
             return;
-        this.modelsByRandomOffset.setContext(pos, state.getOffset(pos));
+        BlockModelModifierContext context = BlockModelModifierContext.get();
         try{
-            ((BlockModelModifierBakedModel)model).collectByOffset(this.modelsByRandomOffset, this.level, pos, state);
-            this.modelsByRandomOffset.foreach(
-                entry -> this.renderModel(entry, state, pos, origin)
-            );
+            context.set(modifierModel, this.level, pos, state);
+            for(BlockModelModifierSubModel subModel : modifierModel.getSubModels()){
+                if(subModel.isEmpty())
+                    continue;
+                this.renderModel(subModel, state, pos, origin);
+            }
         }finally{
-            this.modelsByRandomOffset.reset();
+            context.clear();
         }
         ci.cancel();
     }
@@ -81,10 +84,11 @@ public abstract class BlockRendererMixin extends AbstractBlockRenderContext {
             target = "Lnet/minecraft/world/level/block/state/BlockState;hasOffsetFunction()Z"
         )
     )
-    private boolean modifyRandomOffset(boolean original, @Local BakedModel model){
-        if(model instanceof ModelsByRandomOffset.Entry entry){
-            Vector3fc offset = entry.getOffset();
-            this.posOffset.add(offset.x(), offset.y(), offset.z());
+    private boolean modifyRandomOffset(boolean original, @Local BakedModel model, @Local(ordinal = 0, argsOnly = true) BlockPos pos){
+        if(model instanceof BlockModelModifierSubModel subModel && !subModel.usesBlockOffset()){
+            // The block's own offset is only used when matching the block, so there's no need to calculate it
+            subModel.getOffset(Vec3.ZERO, pos, this.randomOffset);
+            this.posOffset.add(this.randomOffset);
             return false;
         }
         return original;

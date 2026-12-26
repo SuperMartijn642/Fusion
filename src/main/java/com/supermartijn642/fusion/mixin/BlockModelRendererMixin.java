@@ -6,7 +6,8 @@ import com.supermartijn642.fusion.api.texture.custom.TextureInstance;
 import com.supermartijn642.fusion.api.texture.types.base.BaseTextureData;
 import com.supermartijn642.fusion.model.BlockRenderContext;
 import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierBakedModel;
-import com.supermartijn642.fusion.model.modifiers.block.ModelsByRandomOffset;
+import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierContext;
+import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierSubModel;
 import com.supermartijn642.fusion.texture.QuadTintingHelper;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.renderer.BlockModelRenderer;
@@ -28,7 +29,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import javax.vecmath.Vector3f;
 import java.util.BitSet;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Created 26/05/2023 by SuperMartijn642
@@ -37,7 +37,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class BlockModelRendererMixin {
 
     @Unique
-    private final ThreadLocal<ModelsByRandomOffset> modelsByRandomOffset = ThreadLocal.withInitial(ModelsByRandomOffset::new);
+    private static final ThreadLocal<Vector3f> RANDOM_OFFSET_OVERWRITE = new ThreadLocal<>();
 
     private BlockModelRendererMixin(){
     }
@@ -57,26 +57,32 @@ public class BlockModelRendererMixin {
         at = @At("HEAD"),
         cancellable = true
     )
-    private void collectModelsByRandomOffsetWithAO(IBlockAccess level, IBakedModel model, IBlockState state, BlockPos pos, BufferBuilder buffer, boolean cull, long seed, CallbackInfoReturnable<Boolean> ci){
+    private void renderSubModelsWithAO(IBlockAccess level, IBakedModel model, IBlockState state, BlockPos pos, BufferBuilder buffer, boolean cull, long seed, CallbackInfoReturnable<Boolean> ci){
         if(!(model instanceof BlockModelModifierBakedModel))
             return;
-        ModelsByRandomOffset modelsByRandomOffset = this.modelsByRandomOffset.get();
-        AtomicBoolean rendered = new AtomicBoolean(false);
-        modelsByRandomOffset.setContext(pos, state.getOffset(level, pos));
+        BlockModelModifierBakedModel modifierModel = (BlockModelModifierBakedModel)model;
+        boolean rendered = false;
+        BlockModelModifierContext context = BlockModelModifierContext.get();
         try{
-            ((BlockModelModifierBakedModel)model).collectByOffset(modelsByRandomOffset, level, pos, state);
-            modelsByRandomOffset.foreach(
-                entry -> {
-                    ModelsByRandomOffset.RANDOM_OFFSET_OVERWRITE.set(entry.getOffset());
-                    if(this.renderModelSmooth(level, entry, state, pos, buffer, cull, seed))
-                        rendered.set(true);
+            context.set(modifierModel, level, pos, state);
+            for(BlockModelModifierSubModel subModel : modifierModel.getSubModels()){
+                if(!subModel.hasModel())
+                    continue;
+                Vector3f offset = null;
+                if(!subModel.usesBlockOffset()){
+                    // The block's own offset is only used when matching the block, so there's no need to calculate it
+                    offset = context.getRandomOffset();
+                    subModel.getOffset(Vec3d.ZERO, pos, offset);
                 }
-            );
+                RANDOM_OFFSET_OVERWRITE.set(offset);
+                if(this.renderModelSmooth(level, subModel, state, pos, buffer, cull, seed))
+                    rendered = true;
+            }
         }finally{
-            modelsByRandomOffset.reset();
-            ModelsByRandomOffset.RANDOM_OFFSET_OVERWRITE.remove();
+            context.clear();
+            RANDOM_OFFSET_OVERWRITE.remove();
         }
-        ci.setReturnValue(rendered.get());
+        ci.setReturnValue(rendered);
     }
 
     @Inject(
@@ -84,26 +90,32 @@ public class BlockModelRendererMixin {
         at = @At("HEAD"),
         cancellable = true
     )
-    private void collectModelsByRandomOffsetWithoutAO(IBlockAccess level, IBakedModel model, IBlockState state, BlockPos pos, BufferBuilder buffer, boolean cull, long seed, CallbackInfoReturnable<Boolean> ci){
+    private void renderSubModelsWithoutAO(IBlockAccess level, IBakedModel model, IBlockState state, BlockPos pos, BufferBuilder buffer, boolean cull, long seed, CallbackInfoReturnable<Boolean> ci){
         if(!(model instanceof BlockModelModifierBakedModel))
             return;
-        ModelsByRandomOffset modelsByRandomOffset = this.modelsByRandomOffset.get();
-        AtomicBoolean rendered = new AtomicBoolean(false);
-        modelsByRandomOffset.setContext(pos, state.getOffset(level, pos));
+        BlockModelModifierBakedModel modifierModel = (BlockModelModifierBakedModel)model;
+        boolean rendered = false;
+        BlockModelModifierContext context = BlockModelModifierContext.get();
         try{
-            ((BlockModelModifierBakedModel)model).collectByOffset(modelsByRandomOffset, level, pos, state);
-            modelsByRandomOffset.foreach(
-                entry -> {
-                    ModelsByRandomOffset.RANDOM_OFFSET_OVERWRITE.set(entry.getOffset());
-                    if(this.renderModelFlat(level, entry, state, pos, buffer, cull, seed))
-                        rendered.set(true);
+            context.set(modifierModel, level, pos, state);
+            for(BlockModelModifierSubModel subModel : modifierModel.getSubModels()){
+                if(!subModel.hasModel())
+                    continue;
+                Vector3f offset = null;
+                if(!subModel.usesBlockOffset()){
+                    // The block's own offset is only used when matching the block, so there's no need to calculate it
+                    offset = context.getRandomOffset();
+                    subModel.getOffset(Vec3d.ZERO, pos, offset);
                 }
-            );
+                RANDOM_OFFSET_OVERWRITE.set(offset);
+                if(this.renderModelFlat(level, subModel, state, pos, buffer, cull, seed))
+                    rendered = true;
+            }
         }finally{
-            modelsByRandomOffset.reset();
-            ModelsByRandomOffset.RANDOM_OFFSET_OVERWRITE.remove();
+            context.clear();
+            RANDOM_OFFSET_OVERWRITE.remove();
         }
-        ci.setReturnValue(rendered.get());
+        ci.setReturnValue(rendered);
     }
 
     @ModifyVariable(
@@ -114,7 +126,7 @@ public class BlockModelRendererMixin {
         )
     )
     private Vec3d modifyRandomOffsetWithAO(Vec3d original, IBlockAccess level, IBlockState state, BlockPos pos, BufferBuilder buffer, List<BakedQuad> quads, float[] arr, BitSet o, BlockModelRenderer.AmbientOcclusionFace o2){
-        Vector3f offset = ModelsByRandomOffset.RANDOM_OFFSET_OVERWRITE.get();
+        Vector3f offset = RANDOM_OFFSET_OVERWRITE.get();
         if(offset == null)
             return original;
         return new Vec3d(offset.x, offset.y, offset.z);
@@ -128,7 +140,7 @@ public class BlockModelRendererMixin {
         )
     )
     private Vec3d modifyRandomOffsetWithoutAO(Vec3d original, IBlockAccess level, IBlockState state, BlockPos pos, int lighting, boolean calculateFacing, BufferBuilder buffer, List<BakedQuad> quads, BitSet o){
-        Vector3f offset = ModelsByRandomOffset.RANDOM_OFFSET_OVERWRITE.get();
+        Vector3f offset = RANDOM_OFFSET_OVERWRITE.get();
         if(offset == null)
             return original;
         return new Vec3d(offset.x, offset.y, offset.z);

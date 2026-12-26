@@ -1,3 +1,6 @@
+### Fusion 1.3.19
+- Reduced memory used by `connecting` textures that never connect or always connect
+
 ### Fusion 1.3.18
 - Fixed composite `rotate` transforms of 180 degrees not being exact
 - Fixed `origin` of composite `rotate` and `scale` transforms being mirrored around the block center

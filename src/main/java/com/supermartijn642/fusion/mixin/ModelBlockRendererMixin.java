@@ -8,7 +8,8 @@ import com.supermartijn642.fusion.api.texture.SpriteHelper;
 import com.supermartijn642.fusion.api.texture.custom.TextureInstance;
 import com.supermartijn642.fusion.api.texture.types.base.BaseTextureData;
 import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierBakedModel;
-import com.supermartijn642.fusion.model.modifiers.block.ModelsByRandomOffset;
+import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierContext;
+import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierSubModel;
 import com.supermartijn642.fusion.texture.QuadTintingHelper;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
@@ -21,7 +22,7 @@ import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Vector3fc;
+import org.joml.Vector3f;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -43,7 +44,7 @@ public class ModelBlockRendererMixin {
     private QuadInstance quadInstance;
 
     @Unique
-    private final ModelsByRandomOffset modelsByRandomOffset = new ModelsByRandomOffset();
+    private final Vector3f randomOffset = new Vector3f();
     @Unique
     private final BitSet fusionTintsComputed = new BitSet();
     @Unique
@@ -62,17 +63,16 @@ public class ModelBlockRendererMixin {
         at = @At("HEAD"),
         cancellable = true
     )
-    private void collectModelsByOffset(BlockQuadOutput output, float x, float y, float z, BlockAndTintGetter level, BlockPos pos, BlockState state, BlockStateModel model, long seed, CallbackInfo ci){
-        if(!(model instanceof BlockModelModifierBakedModel))
+    private void tesselateSubModels(BlockQuadOutput output, float x, float y, float z, BlockAndTintGetter level, BlockPos pos, BlockState state, BlockStateModel model, long seed, CallbackInfo ci){
+        if(!(model instanceof BlockModelModifierBakedModel modifierModel))
             return;
-        this.modelsByRandomOffset.setContext(pos, state.getOffset(pos));
+        BlockModelModifierContext context = BlockModelModifierContext.get();
         try{
-            ((BlockModelModifierBakedModel)model).collectByOffset(this.modelsByRandomOffset, level, pos, state);
-            this.modelsByRandomOffset.foreach(
-                entry -> this.tesselateBlock(output, x, y, z, level, pos, state, entry, seed)
-            );
+            context.set(modifierModel, level, pos, state);
+            for(BlockModelModifierSubModel subModel : modifierModel.getSubModels())
+                this.tesselateBlock(output, x, y, z, level, pos, state, subModel, seed);
         }finally{
-            this.modelsByRandomOffset.reset();
+            context.clear();
         }
         ci.cancel();
     }
@@ -84,10 +84,10 @@ public class ModelBlockRendererMixin {
             target = "Lnet/minecraft/world/level/block/state/BlockState;getOffset(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/phys/Vec3;"
         )
     )
-    private Vec3 modifyRandomOffset(Vec3 original, @Local BlockStateModel model){
-        if(model instanceof ModelsByRandomOffset.Entry entry){
-            Vector3fc offset = entry.getOffset();
-            return new Vec3(offset.x(), offset.y(), offset.z());
+    private Vec3 modifyRandomOffset(Vec3 original, @Local BlockStateModel model, @Local(argsOnly = true) BlockPos pos){
+        if(model instanceof BlockModelModifierSubModel subModel && !subModel.usesBlockOffset()){
+            subModel.getOffset(original, pos, this.randomOffset);
+            return new Vec3(this.randomOffset.x(), this.randomOffset.y(), this.randomOffset.z());
         }
         return original;
     }

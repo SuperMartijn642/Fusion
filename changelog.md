@@ -1,3 +1,6 @@
+### Fusion 1.3.19
+- Reduced memory used by `connecting` textures that never connect or always connect
+
 ### Fusion 1.3.18.1
 - Fixed Fusion models returning no quads for item and moving block render types
 

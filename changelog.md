@@ -1,3 +1,8 @@
+### Fusion 1.3.20
+- Fixed crash when other mods hold onto models from block model modifiers
+- Fixed block model modifiers using the last matching `default_model_overrides` entry instead of the first
+- Fixed block model modifiers not passing block entity data to models
+
 ### Fusion 1.3.19
 - Reduced memory used by `connecting` textures that never connect or always connect
 

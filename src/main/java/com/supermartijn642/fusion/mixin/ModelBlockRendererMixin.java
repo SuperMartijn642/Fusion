@@ -6,7 +6,8 @@ import com.supermartijn642.fusion.api.texture.SpriteHelper;
 import com.supermartijn642.fusion.api.texture.custom.TextureInstance;
 import com.supermartijn642.fusion.api.texture.types.base.BaseTextureData;
 import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierBakedModel;
-import com.supermartijn642.fusion.model.modifiers.block.ModelsByRandomOffset;
+import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierContext;
+import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierSubModel;
 import com.supermartijn642.fusion.texture.QuadTintingHelper;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.ModelBlockRenderer;
@@ -19,10 +20,9 @@ import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.client.model.data.ModelData;
-import org.joml.Vector3fc;
+import org.joml.Vector3f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
@@ -34,9 +34,6 @@ import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
  */
 @Mixin(ModelBlockRenderer.class)
 public class ModelBlockRendererMixin {
-
-    @Unique
-    private final ThreadLocal<ModelsByRandomOffset> modelsByRandomOffset = ThreadLocal.withInitial(ModelsByRandomOffset::new);
 
     private ModelBlockRendererMixin(){
     }
@@ -52,23 +49,22 @@ public class ModelBlockRendererMixin {
         cancellable = true,
         remap = false
     )
-    private void collectModelsByRandomOffset(BlockAndTintGetter level, BakedModel model, BlockState state, BlockPos pos, PoseStack poseStack, VertexConsumer buffer, boolean cull, RandomSource random, long seed, int overlay, ModelData modelData, RenderType renderType, CallbackInfo ci){
-        if(!(model instanceof BlockModelModifierBakedModel))
+    private void renderSubModels(BlockAndTintGetter level, BakedModel model, BlockState state, BlockPos pos, PoseStack poseStack, VertexConsumer buffer, boolean cull, RandomSource random, long seed, int overlay, ModelData modelData, RenderType renderType, CallbackInfo ci){
+        if(!(model instanceof BlockModelModifierBakedModel modifierModel))
             return;
-        ModelsByRandomOffset modelsByRandomOffset = this.modelsByRandomOffset.get();
-        modelsByRandomOffset.setContext(pos, state.getOffset(level, pos));
+        BlockModelModifierContext context = BlockModelModifierContext.get();
         try{
-            ((BlockModelModifierBakedModel)model).collectByOffset(modelsByRandomOffset, level, pos, state, modelData);
-            modelsByRandomOffset.foreach(
-                entry -> {
-                    poseStack.pushPose();
-                    ModelData subData = entry.getModelData(level, pos, state, ModelData.EMPTY);
-                    this.tesselateBlock(level, entry, state, pos, poseStack, buffer, cull, random, seed, overlay, subData, renderType);
-                    poseStack.popPose();
-                }
-            );
+            ModelData renderData = modifierModel.hasRenderData(modelData) ? modelData : modifierModel.getModelData(level, pos, state, ModelData.EMPTY);
+            context.set(modifierModel, renderData);
+            for(BlockModelModifierSubModel subModel : modifierModel.getSubModels()){
+                if(subModel.isEmpty())
+                    continue;
+                poseStack.pushPose();
+                this.tesselateBlock(level, subModel, state, pos, poseStack, buffer, cull, random, seed, overlay, renderData, renderType);
+                poseStack.popPose();
+            }
         }finally{
-            modelsByRandomOffset.reset();
+            context.clear();
         }
         ci.cancel();
     }
@@ -82,9 +78,10 @@ public class ModelBlockRendererMixin {
         locals = LocalCapture.CAPTURE_FAILHARD
     )
     private void modifyRandomOffset(BlockAndTintGetter level, BakedModel model, BlockState state, BlockPos pos, PoseStack poseStack, VertexConsumer buffer, boolean cull, RandomSource random, long seed, int overlay, ModelData modelData, RenderType renderType, CallbackInfo ci, boolean ambientOcclusion, Vec3 defaultOffset){
-        if(!(model instanceof ModelsByRandomOffset.Entry entry))
+        if(!(model instanceof BlockModelModifierSubModel subModel) || subModel.usesBlockOffset())
             return;
-        Vector3fc offset = entry.getOffset();
+        Vector3f offset = BlockModelModifierContext.get().getRandomOffset();
+        subModel.getOffset(defaultOffset, pos, offset);
         poseStack.translate(offset.x() - defaultOffset.x(), offset.y() - defaultOffset.y(), offset.z() - defaultOffset.z());
     }
 

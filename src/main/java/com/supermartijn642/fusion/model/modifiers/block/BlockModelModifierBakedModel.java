@@ -14,7 +14,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Predicate;
 
 /**
@@ -26,6 +28,8 @@ public class BlockModelModifierBakedModel implements BlockStateModel {
     private final List<ConditionalModel> defaultModelOverrides;
     private final List<List<ConditionalModel>> appendModels;
     private final TextureAtlasSprite particleSprite;
+    private final List<List<ConditionalModel>> modelLists;
+    private final BlockModelModifierSubModel[] subModels;
 
     BlockModelModifierBakedModel(BlockStateModel original, List<ConditionalModel> defaultModelOverrides, List<List<ConditionalModel>> appendModels){
         this.original = original;
@@ -43,36 +47,68 @@ public class BlockModelModifierBakedModel implements BlockStateModel {
         if(particleSprite == null)
             particleSprite = this.original.particleIcon();
         this.particleSprite = particleSprite;
+
+        // Combine the default model and append models
+        List<ConditionalModel> defaultModels = new ArrayList<>(defaultModelOverrides);
+        ConditionalModel lastOverride = defaultModelOverrides.isEmpty() ? null : defaultModelOverrides.getLast();
+        if(lastOverride == null || (lastOverride.conditions != null && !lastOverride.conditions.alwaysTrue())) // If the last override always matches, the original model will never be reached
+            defaultModels.add(new ConditionalModel(original, null, true, RandomOffsetFunction.MATCH_BLOCK));
+        this.modelLists = new ArrayList<>(appendModels.size() + 1);
+        this.modelLists.add(defaultModels);
+        this.modelLists.addAll(appendModels);
+        this.subModels = this.createSubModels();
     }
 
-    public void collectByOffset(ModelsByRandomOffset output, @Nullable BlockAndTintGetter level, @Nullable BlockPos pos, @Nullable BlockState state){
-        // Check whether the breaking overlay is being rendered
-        boolean isBreakingOverlay = FusionClient.isRenderingBreakingOverlay();
+    private BlockModelModifierSubModel[] createSubModels(){
+        List<BlockModelModifierSubModel> subModels = new ArrayList<>();
+        RandomOffsetFunction groupOffset = null;
+        int groupStart = 0;
+        for(int i = 0; i < this.modelLists.size(); i++){
+            Set<RandomOffsetFunction> offsets = new LinkedHashSet<>();
+            for(ConditionalModel model : this.modelLists.get(i))
+                offsets.add(model.randomOffset);
 
-        // Default model
-        overrides:
-        {
-            for(ConditionalModel override : this.defaultModelOverrides){
-                if(override.conditions == null || override.conditions.test(level, pos, state)){
-                    if(!isBreakingOverlay || override.showBreakingOverlay)
-                        output.add(override.randomOffset, override.model);
-                    break overrides;
-                }
-            }
-            output.add(RandomOffsetFunction.MATCH_BLOCK, this.original);
-        }
+            // Neighbouring lists with the same offset share a sub-model
+            if(offsets.size() == 1 && offsets.contains(groupOffset))
+                continue;
+            if(groupOffset != null)
+                subModels.add(new BlockModelModifierSubModel(this, groupOffset, groupStart, i));
+            groupOffset = null;
 
-        // Append models
-        for(List<ConditionalModel> appendEntry : this.appendModels){
-            // First model whose conditions are met is submitted
-            for(ConditionalModel conditional : appendEntry){
-                if(conditional.conditions == null || conditional.conditions.test(level, pos, state)){
-                    if(!isBreakingOverlay || conditional.showBreakingOverlay)
-                        output.add(conditional.randomOffset, conditional.model);
-                    break;
-                }
+            if(offsets.size() == 1){
+                groupOffset = offsets.iterator().next();
+                groupStart = i;
+            }else{
+                for(RandomOffsetFunction offset : offsets)
+                    subModels.add(new BlockModelModifierSubModel(this, offset, i, i + 1));
             }
         }
+        if(groupOffset != null)
+            subModels.add(new BlockModelModifierSubModel(this, groupOffset, groupStart, this.modelLists.size()));
+        return subModels.toArray(new BlockModelModifierSubModel[0]);
+    }
+
+    public BlockModelModifierSubModel[] getSubModels(){
+        return this.subModels;
+    }
+
+    int getListCount(){
+        return this.modelLists.size();
+    }
+
+    ConditionalModel getModel(int list, int index){
+        return this.modelLists.get(list).get(index);
+    }
+
+    int selectModel(int list, @Nullable BlockAndTintGetter level, @Nullable BlockPos pos, @Nullable BlockState state){
+        // First model whose conditions are met is selected
+        List<ConditionalModel> models = this.modelLists.get(list);
+        for(int i = 0; i < models.size(); i++){
+            BlockStateModelPredicate conditions = models.get(i).conditions;
+            if(conditions == null || conditions.test(level, pos, state))
+                return i;
+        }
+        return -1;
     }
 
     @Override

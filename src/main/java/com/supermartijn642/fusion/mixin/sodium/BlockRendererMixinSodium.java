@@ -7,7 +7,8 @@ import com.supermartijn642.fusion.api.texture.SpriteHelper;
 import com.supermartijn642.fusion.api.texture.custom.TextureInstance;
 import com.supermartijn642.fusion.api.texture.types.base.BaseTextureData;
 import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierBakedModel;
-import com.supermartijn642.fusion.model.modifiers.block.ModelsByRandomOffset;
+import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierContext;
+import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierSubModel;
 import com.supermartijn642.fusion.texture.QuadTintingHelper;
 import me.jellysquid.mods.sodium.client.model.IndexBufferBuilder;
 import me.jellysquid.mods.sodium.client.model.quad.blender.ColorSampler;
@@ -30,8 +31,6 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import java.util.concurrent.atomic.AtomicBoolean;
-
 /**
  * Created 02/01/2025 by SuperMartijn642
  */
@@ -39,7 +38,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class BlockRendererMixinSodium {
 
     @Unique
-    private final ModelsByRandomOffset modelsByRandomOffset = new ModelsByRandomOffset();
+    private final Vector3f randomOffset = new Vector3f();
 
     private BlockRendererMixinSodium(){
     }
@@ -55,22 +54,22 @@ public class BlockRendererMixinSodium {
         cancellable = true
     )
     private void renderModel(BlockAndTintGetter level, BlockState state, BlockPos pos, BlockPos origin, BakedModel model, ChunkModelBuilder buffers, boolean cull, long seed, CallbackInfoReturnable<Boolean> ci){
-        if(!(model instanceof BlockModelModifierBakedModel))
+        if(!(model instanceof BlockModelModifierBakedModel modifierModel))
             return;
-        AtomicBoolean rendered = new AtomicBoolean(false);
-        this.modelsByRandomOffset.setContext(pos, state.getOffset(level, pos));
+        boolean rendered = false;
+        BlockModelModifierContext context = BlockModelModifierContext.get();
         try{
-            ((BlockModelModifierBakedModel)model).collectByOffset(this.modelsByRandomOffset, level, pos, state);
-            this.modelsByRandomOffset.foreach(
-                entry -> {
-                    if(this.renderModel(level, state, pos, origin, entry, buffers, cull, seed))
-                        rendered.set(true);
-                }
-            );
+            context.set(modifierModel, level, pos, state);
+            for(BlockModelModifierSubModel subModel : modifierModel.getSubModels()){
+                if(subModel.isEmpty())
+                    continue;
+                if(this.renderModel(level, state, pos, origin, subModel, buffers, cull, seed))
+                    rendered = true;
+            }
         }finally{
-            this.modelsByRandomOffset.reset();
+            context.clear();
         }
-        ci.setReturnValue(rendered.get());
+        ci.setReturnValue(rendered);
     }
 
     @ModifyExpressionValue(
@@ -80,11 +79,12 @@ public class BlockRendererMixinSodium {
             target = "Lnet/minecraft/world/level/block/state/BlockState;getOffset(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/phys/Vec3;"
         )
     )
-    private Vec3 modifyRandomOffset(Vec3 original, @Local BakedModel model){
-        if(!(model instanceof ModelsByRandomOffset.Entry entry))
-            return original;
-        Vector3f offset = entry.getOffset();
-        return new Vec3(offset.x(), offset.y(), offset.z());
+    private Vec3 modifyRandomOffset(Vec3 original, @Local BakedModel model, @Local(ordinal = 0, argsOnly = true) BlockPos pos){
+        if(model instanceof BlockModelModifierSubModel subModel && !subModel.usesBlockOffset()){
+            subModel.getOffset(original, pos, this.randomOffset);
+            return new Vec3(this.randomOffset.x(), this.randomOffset.y(), this.randomOffset.z());
+        }
+        return original;
     }
 
     @ModifyVariable(

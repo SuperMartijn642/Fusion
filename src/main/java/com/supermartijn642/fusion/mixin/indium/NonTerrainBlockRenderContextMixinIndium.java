@@ -5,7 +5,8 @@ import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierBakedModel;
-import com.supermartijn642.fusion.model.modifiers.block.ModelsByRandomOffset;
+import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierContext;
+import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierSubModel;
 import link.infra.indium.renderer.render.NonTerrainBlockRenderContext;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.BlockPos;
@@ -13,7 +14,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Vector3fc;
+import org.joml.Vector3f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -28,7 +29,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class NonTerrainBlockRenderContextMixinIndium {
 
     @Unique
-    private final ModelsByRandomOffset modelsByRandomOffset = new ModelsByRandomOffset();
+    private final Vector3f randomOffset = new Vector3f();
 
     private NonTerrainBlockRenderContextMixinIndium(){
     }
@@ -43,21 +44,21 @@ public class NonTerrainBlockRenderContextMixinIndium {
         at = @At("HEAD"),
         cancellable = true
     )
-    private void collectModelsByRandomOffset(BlockAndTintGetter level, BakedModel model, BlockState state, BlockPos pos, PoseStack poseStack, VertexConsumer buffer, boolean cull, RandomSource random, long seed, int overlay, CallbackInfo ci){
-        if(!(model instanceof BlockModelModifierBakedModel))
+    private void tessellateSubModels(BlockAndTintGetter level, BakedModel model, BlockState state, BlockPos pos, PoseStack poseStack, VertexConsumer buffer, boolean cull, RandomSource random, long seed, int overlay, CallbackInfo ci){
+        if(!(model instanceof BlockModelModifierBakedModel modifierModel))
             return;
-        this.modelsByRandomOffset.setContext(pos, state.getOffset(level, pos));
+        BlockModelModifierContext context = BlockModelModifierContext.get();
         try{
-            ((BlockModelModifierBakedModel)model).collectByOffset(this.modelsByRandomOffset, level, pos, state);
-            this.modelsByRandomOffset.foreach(
-                entry -> {
-                    poseStack.pushPose();
-                    this.render(level, entry, state, pos, poseStack, buffer, cull, random, seed, overlay);
-                    poseStack.popPose();
-                }
-            );
+            context.set(modifierModel, level, pos, state);
+            for(BlockModelModifierSubModel subModel : modifierModel.getSubModels()){
+                if(subModel.isEmpty())
+                    continue;
+                poseStack.pushPose();
+                this.render(level, subModel, state, pos, poseStack, buffer, cull, random, seed, overlay);
+                poseStack.popPose();
+            }
         }finally{
-            this.modelsByRandomOffset.reset();
+            context.clear();
         }
         ci.cancel();
     }
@@ -69,10 +70,10 @@ public class NonTerrainBlockRenderContextMixinIndium {
             target = "Lnet/minecraft/world/level/block/state/BlockState;getOffset(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/phys/Vec3;"
         )
     )
-    private Vec3 modifyRandomOffset(Vec3 original, @Local BakedModel model){
-        if(model instanceof ModelsByRandomOffset.Entry entry){
-            Vector3fc offset = entry.getOffset();
-            return new Vec3(offset.x(), offset.y(), offset.z());
+    private Vec3 modifyRandomOffset(Vec3 original, @Local BakedModel model, @Local(ordinal = 0, argsOnly = true) BlockPos pos){
+        if(model instanceof BlockModelModifierSubModel subModel && !subModel.usesBlockOffset()){
+            subModel.getOffset(original, pos, this.randomOffset);
+            return new Vec3(this.randomOffset.x(), this.randomOffset.y(), this.randomOffset.z());
         }
         return original;
     }

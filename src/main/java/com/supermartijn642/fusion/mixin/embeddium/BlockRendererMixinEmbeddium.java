@@ -5,7 +5,8 @@ import com.supermartijn642.fusion.api.texture.SpriteHelper;
 import com.supermartijn642.fusion.api.texture.custom.TextureInstance;
 import com.supermartijn642.fusion.api.texture.types.base.BaseTextureData;
 import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierBakedModel;
-import com.supermartijn642.fusion.model.modifiers.block.ModelsByRandomOffset;
+import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierContext;
+import com.supermartijn642.fusion.model.modifiers.block.BlockModelModifierSubModel;
 import com.supermartijn642.fusion.texture.QuadTintingHelper;
 import me.jellysquid.mods.sodium.client.model.IndexBufferBuilder;
 import me.jellysquid.mods.sodium.client.model.quad.blender.ColorSampler;
@@ -31,8 +32,6 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import java.util.concurrent.atomic.AtomicBoolean;
-
 /**
  * Created 02/01/2025 by SuperMartijn642
  */
@@ -40,7 +39,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class BlockRendererMixinEmbeddium {
 
     @Unique
-    private final ModelsByRandomOffset modelsByRandomOffset = new ModelsByRandomOffset();
+    private final Vector3f randomOffset = new Vector3f();
 
     private BlockRendererMixinEmbeddium(){
     }
@@ -57,23 +56,23 @@ public class BlockRendererMixinEmbeddium {
         remap = false
     )
     private void renderModel(BlockAndTintGetter level, BlockState state, BlockPos pos, BlockPos origin, BakedModel model, ChunkModelBuilder buffers, boolean cull, long seed, ModelData modelData, RenderType layer, RandomSource random, CallbackInfoReturnable<Boolean> ci){
-        if(!(model instanceof BlockModelModifierBakedModel))
+        if(!(model instanceof BlockModelModifierBakedModel modifierModel))
             return;
-        AtomicBoolean rendered = new AtomicBoolean(false);
-        this.modelsByRandomOffset.setContext(pos, state.getOffset(level, pos));
+        boolean rendered = false;
+        BlockModelModifierContext context = BlockModelModifierContext.get();
         try{
-            ((BlockModelModifierBakedModel)model).collectByOffset(this.modelsByRandomOffset, level, pos, state, modelData);
-            this.modelsByRandomOffset.foreach(
-                entry -> {
-                    ModelData subData = entry.getModelData(level, pos, state, ModelData.EMPTY);
-                    if(this.renderModel(level, state, pos, origin, entry, buffers, cull, seed, subData, layer, random))
-                        rendered.set(true);
-                }
-            );
+            ModelData renderData = modifierModel.hasRenderData(modelData) ? modelData : modifierModel.getModelData(level, pos, state, ModelData.EMPTY);
+            context.set(modifierModel, renderData);
+            for(BlockModelModifierSubModel subModel : modifierModel.getSubModels()){
+                if(subModel.isEmpty())
+                    continue;
+                if(this.renderModel(level, state, pos, origin, subModel, buffers, cull, seed, renderData, layer, random))
+                    rendered = true;
+            }
         }finally{
-            this.modelsByRandomOffset.reset();
+            context.clear();
         }
-        ci.setReturnValue(rendered.get());
+        ci.setReturnValue(rendered);
     }
 
     @ModifyVariable(
@@ -86,10 +85,10 @@ public class BlockRendererMixinEmbeddium {
         remap = false
     )
     private Vec3 modifyRandomOffset(Vec3 original, BlockAndTintGetter level, BlockState state, BlockPos pos, BlockPos origin, BakedModel model, ChunkModelBuilder buffers, boolean cull, long seed, ModelData modelData, RenderType layer, RandomSource random){
-        if(!(model instanceof ModelsByRandomOffset.Entry entry))
+        if(!(model instanceof BlockModelModifierSubModel subModel) || subModel.usesBlockOffset())
             return original;
-        Vector3f offset = entry.getOffset();
-        return new Vec3(offset.x(), offset.y(), offset.z());
+        subModel.getOffset(original, pos, this.randomOffset);
+        return new Vec3(this.randomOffset.x(), this.randomOffset.y(), this.randomOffset.z());
     }
 
     @ModifyVariable(
